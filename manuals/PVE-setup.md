@@ -158,7 +158,13 @@ chmod +x /root/setup-apt-sources.sh
 
 ---
 
-## 🤖 Phase 2.4: Configure Terraform API Access (Optional)
+## 🛠️ Phase 2.4: Cluster Formation & Optimization
+*   **Create Cluster:** Node 1 UI > `Datacenter` > `Cluster` > `Create Cluster` (Name: `PROX-LAB`).
+*   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste Info.
+
+---
+
+## 🤖 Phase 2.5: Configure Terraform API Access (Optional)
 For managing your Proxmox environment through Infrastructure as Code (IaC), you can use Terraform. This requires setting up an API token for secure, password-less authentication.
 
 **Run these commands on `pve-node1` to create a dedicated user, role, and API token for Terraform:**
@@ -236,13 +242,7 @@ Terraform will automatically pick up the token from the environment variable.
 
 ---
 
-## 🛠️ Phase 3: Cluster Formation & Optimization
-*   **Create Cluster:** Node 1 UI > `Datacenter` > `Cluster` > `Create Cluster` (Name: `PROX-LAB`).
-*   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste Info.
-
----
-
-##  Phase 4: Proxmox Shared Storage (Ceph)
+##  Phase 3: Proxmox Shared Storage (Ceph)
 Ceph provides a resilient, distributed storage backend directly within Proxmox, ideal for live migrations and high availability.
 
 ### 1. Install Ceph
