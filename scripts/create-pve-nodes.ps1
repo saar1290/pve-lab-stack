@@ -26,44 +26,119 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     $nodeNumber = $_
     $vmName = "pve-node$nodeNumber"
     
-    Write-Host "--- Creating VM: $vmName ---"
+    Write-Host "--------------------------------------------------" -ForegroundColor Cyan
+    Write-Host "--- Processing VM: $vmName" -ForegroundColor Cyan
+    Write-Host "--------------------------------------------------" -ForegroundColor Cyan
 
     # 1. Create the VM
-    New-VM -Name $vmName -MemoryStartupBytes $vmMemory -Path $vmPath -Generation 2
+    if (Get-VM -Name $vmName -ErrorAction SilentlyContinue) {
+        Write-Host "VM '$vmName' already exists. Skipping creation." -ForegroundColor Yellow
+    } else {
+        Write-Host "Creating VM: $vmName..." -ForegroundColor Gray
+        New-VM -Name $vmName -MemoryStartupBytes $vmMemory -Path $vmPath -Generation 2
+    }
     
     # 2. Set Processor Count
-    Set-VMProcessor -VMName $vmName -Count $vmProcessorCount
+    $vmProc = Get-VMProcessor -VMName $vmName
+    if ($vmProc.Count -ne $vmProcessorCount) {
+        Write-Host "Setting processor count to $vmProcessorCount..." -ForegroundColor Gray
+        Set-VMProcessor -VMName $vmName -Count $vmProcessorCount
+    } else {
+        Write-Host "Processor count is already correct. Skipping." -ForegroundColor Yellow
+    }
     
-    # 3. Add a new Hard Drive
+    # 3. Add new Hard Drives
     # Create directories for VM disks if they don't exist
     if (-not (Test-Path "$vmPath\$vmName")) {
         New-Item -ItemType Directory -Path "$vmPath\$vmName" | Out-Null
-        write-host "Created directory for $vmName at $vmPath\$vmName"
+        Write-Host "Created directory for $vmName at $vmPath\$vmName" -ForegroundColor Gray
     }
     if (-not (Test-Path "$vmCephPath\$vmName")) {
         New-Item -ItemType Directory -Path "$vmCephPath\$vmName" | Out-Null
-        write-host "Created directory for $vmName at $vmCephPath\$vmName"
+        Write-Host "Created directory for $vmName at $vmCephPath\$vmName" -ForegroundColor Gray
     }
+
     $osDiskPath = "$vmPath\$vmName\$vmName.vhdx"
     $cephDiskPath = "$vmCephPath\$vmName\$vmName-ceph.vhdx"
-    New-VHD -Path $osDiskPath -SizeBytes $vmOSDiskSize
-    Add-VMHardDiskDrive -VMName $vmName -Path $osDiskPath -ControllerType SCSI
 
-    New-VHD -Path $cephDiskPath -SizeBytes $vmCephDiskSize 
-    Add-VMHardDiskDrive -VMName $vmName -Path $cephDiskPath -ControllerType SCSI
-    Set-VMFirmware -VMName $vmName -EnableSecureBoot Off
+    # Create and attach OS disk if it doesn't exist
+    $existingOsDisk = Get-VMHardDiskDrive -VMName $vmName -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $osDiskPath }
+    if (-not $existingOsDisk) {
+        if (-not (Test-Path $osDiskPath)) {
+            Write-Host "Creating and attaching OS disk..." -ForegroundColor Gray
+            New-VHD -Path $osDiskPath -SizeBytes $vmOSDiskSize
+        } else {
+            Write-Host "Attaching existing OS disk..." -ForegroundColor Gray
+        }
+        Add-VMHardDiskDrive -VMName $vmName -Path $osDiskPath -ControllerType SCSI
+    } else {
+        Write-Host "OS disk is already attached. Skipping." -ForegroundColor Yellow
+    }
 
-    # 4. Attach the Proxmox ISO
-    Set-VMDvdDrive -VMName $vmName -Path $isoPath
+    # Create and attach Ceph disk if it doesn't exist
+    $existingCephDisk = Get-VMHardDiskDrive -VMName $vmName -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $cephDiskPath }
+    if (-not $existingCephDisk) {
+        if (-not (Test-Path $cephDiskPath)) {
+            Write-Host "Creating and attaching Ceph disk..." -ForegroundColor Gray
+            New-VHD -Path $cephDiskPath -SizeBytes $vmCephDiskSize 
+        } else {
+            Write-Host "Attaching existing Ceph disk..." -ForegroundColor Gray
+        }
+        Add-VMHardDiskDrive -VMName $vmName -Path $cephDiskPath -ControllerType SCSI
+    } else {
+        Write-Host "Ceph disk is already attached. Skipping." -ForegroundColor Yellow
+    }
+
+    $vmFirmware = Get-VMFirmware -VMName $vmName
+    if ($vmFirmware.EnableSecureBoot) {
+        Write-Host "Disabling Secure Boot..." -ForegroundColor Gray
+        Set-VMFirmware -VMName $vmName -EnableSecureBoot Off
+    } else {
+        Write-Host "Secure Boot is already disabled. Skipping." -ForegroundColor Yellow
+    }
+
+    # 4. Attach the Proxmox ISO to the SCSI controller
+    $dvdDrive = Get-VMDvdDrive -VMName $vmName -ErrorAction SilentlyContinue
+    if ($dvdDrive.Path -ne $isoPath) {
+        Write-Host "Attaching Proxmox ISO..." -ForegroundColor Gray
+        if ($dvdDrive) {
+            Remove-VMDvdDrive -VMDvdDrive $dvdDrive
+        }
+        Add-VMDvdDrive -VMName $vmName -Path $isoPath -ControllerNumber 0 -ControllerLocation 1
+    } else {
+        Write-Host "Proxmox ISO is already attached. Skipping." -ForegroundColor Yellow
+    }
+
+    # Set DVD as first boot device
+    $vmFirmware = Get-VMFirmware -VMName $vmName
+    $firstBootDevice = $vmFirmware.BootOrder | Select-Object -First 1
+    $dvdAsBootDevice = Get-VMDvdDrive -VMName $vmName
+    if ($firstBootDevice.BootType -ne $dvdAsBootDevice.BootType) {
+        Write-Host "Setting DVD drive as first boot device..." -ForegroundColor Gray
+        Set-VMFirmware -VMName $vmName -FirstBootDevice $dvdAsBootDevice
+    } else {
+        Write-Host "DVD drive is already the first boot device. Skipping." -ForegroundColor Yellow
+    }
     
     # 5. Connect to the Virtual Switch
-    Connect-VMNetworkAdapter -VMName $vmName -SwitchName $switchName
+    $vmAdapter = Get-VMNetworkAdapter -VMName $vmName
+    if ($vmAdapter.SwitchName -ne $switchName) {
+        Write-Host "Connecting to virtual switch '$switchName'..." -ForegroundColor Gray
+        Connect-VMNetworkAdapter -VMName $vmName -SwitchName $switchName
+    } else {
+        Write-Host "Already connected to the correct switch. Skipping." -ForegroundColor Yellow
+    }
     
     # 6. MANDATORY: Expose virtualization extensions for nested KVM
-    Write-Host "Enabling nested virtualization for $vmName..."
-    Set-VMProcessor -VMName $vmName -ExposeVirtualizationExtensions $true
+    $vmProc = Get-VMProcessor -VMName $vmName
+    if (-not $vmProc.ExposeVirtualizationExtensions) {
+        Write-Host "Enabling nested virtualization..." -ForegroundColor Gray
+        Set-VMProcessor -VMName $vmName -ExposeVirtualizationExtensions $true
+    } else {
+        Write-Host "Nested virtualization is already enabled. Skipping." -ForegroundColor Yellow
+    }
     
-    Write-Host "$vmName created successfully."
+    Write-Host "$vmName configured successfully." -ForegroundColor Green
 }
 
-Write-Host "--- All VMs have been created. ---"
+Write-Host "--- All VM configurations are complete. ---" -ForegroundColor Green

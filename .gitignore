@@ -3,13 +3,5 @@
 .terraform*
 terraform*
 
-# Ignore Harbor data files
-harbor/*
+# Ignore SSL certificates and keys
 ssl/*
-
-
-# Ignore Cloud Provider Kind Repository files
-cloud-provider-kind/*
-
-# Ignore Kubeconfig files
-*-config
