@@ -311,13 +311,13 @@ CephFS provides a POSIX-compliant filesystem that can be mounted by multiple hos
     CephFS requires at least one Metadata Server.
     -   Navigate to a `Node` -> `Ceph` -> `CephFS`.
     -   Click `Create`.
-    -   A new `pve-fs` filesystem will be created, and an MDS will be started on the current node.
+    -   A new `shared-fs` filesystem will be created, and an MDS will be started on the current node.
 
 2.  **Add CephFS Storage to Proxmox:**
     -   Navigate to `Datacenter` -> `Storage` -> `Add: CephFS`.
     -   **ID:** `shared-fs` (A friendly name)
-    -   **Ceph FS:** `pve-fs`
-    -   **Content:** Select all content types (`Disk image`, `ISO image`, `Container template`, `VZDump backup file`, `Container`).
+    -   **Ceph FS:** `shared-fs`
+    -   **Content:** Select all content types (`Backup`, `ISO image`, `Container template`, `Snippets`, `Import`).
     -   Click `Add`.
 
 ---
