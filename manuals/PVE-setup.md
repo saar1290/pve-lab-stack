@@ -30,128 +30,14 @@ New-VMSwitch -Name "ExternalSwitch" -NetAdapterName "YOUR_ADAPTER_NAME" -AllowMa
 This script will create three identical VMs, attach the Proxmox ISO, and enable the necessary virtualization features.
 
 **Before running:**
-*   Create a folder for your VMs (e.g., `C:\VMs`).
-*   Download the Proxmox VE ISO and place it in a known location (e.g., `C:\ISOs\proxmox-ve.iso`).
-*   Update the `$vmPath`, `$isoPath`, and `$switchName` variables in the script if they differ from your setup.
+*   Ensure you have downloaded the Proxmox VE ISO.
+*   Open the `scripts/create-pve-nodes.ps1` file.
+*   Update the `$vmPath`, `$vmCephPath`, `$isoPath`, and `$switchName` variables at the top of the script to match your environment.
 
+**Run the script:**
+Open PowerShell as an Administrator and execute the script:
 ```powershell
-# --- VM Configuration ---
-$vmPath = "D:\VMs\proxmox" # Update with the actual path where you want to store your VMs
-$vmCephPath = "E:\proxmox-ceph" # Update with the actual path for Ceph storage
-$isoPath = "D:\VMs\proxmox-ve_9.1-1.iso" # Update with the actual path to your Proxmox ISO
-$switchName = "Proxmox"
-$vmMemory = 16GB
-$vmOSDiskSize = 250GB
-$vmCephDiskSize = 310GB
-$vmProcessorCount = 16
-
-# --- Check for Hyper-V Module ---
-if (-not (Get-Module -ListAvailable -Name Hyper-V)) {
-    Write-Error "Hyper-V module is not available. Please ensure Hyper-V is installed and enabled on this machine."
-    exit
-}
-
-# --- Run as Administrator Check ---
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Warning "This script requires Administrator privileges. Attempting to elevate..."
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`""
-    exit
-}
-
-# --- Create VMs in a Loop ---
-1..3 | ForEach-Object {
-    $nodeNumber = $_
-    $vmName = "pve-node$nodeNumber"
-    
-    # Check if the VM already exists
-    if (Get-VM -Name $vmName -ErrorAction SilentlyContinue) {
-        Write-Host "--- VM '$vmName' already exists. Skipping creation. ---"
-        return # Skips to the next item in the ForEach-Object loop
-    }
-
-    # 1. Create the VM
-    if (-not (Get-VM -Name $vmName -ErrorAction SilentlyContinue)) {
-        Write-Host "--- Creating VM: $vmName ---"
-        New-VM -Name $vmName -MemoryStartupBytes $vmMemory -Path $vmPath -Generation 2
-    } else {
-        Write-Host "VM '$vmName' already exists. Skipping creation."
-    }
-    
-    # 2. Set Processor Count
-    if ((Get-VMProcessor -VMName $vmName).Count -ne $vmProcessorCount) {
-        Set-VMProcessor -VMName $vmName -Count $vmProcessorCount
-    } else {
-        Write-Host "VM '$vmName' already has the correct processor count. Skipping."
-    }
-    
-    # 3. Add new Hard Drives
-    # Create directories for VM disks if they don't exist
-    if (-not (Test-Path "$vmPath\$vmName")) {
-        New-Item -ItemType Directory -Path "$vmPath\$vmName" | Out-Null
-        Write-Host "Created directory for $vmName at $vmPath\$vmName"
-    }
-    if (-not (Test-Path "$vmCephPath\$vmName")) {
-        New-Item -ItemType Directory -Path "$vmCephPath\$vmName" | Out-Null
-        Write-Host "Created directory for $vmName at $vmCephPath\$vmName"
-    }
-
-    $osDiskPath = "$vmPath\$vmName\$vmName.vhdx"
-    $cephDiskPath = "$vmCephPath\$vmName\$vmName-ceph.vhdx"
-
-    # Create and attach OS disk if it doesn't exist
-    if (-not (Test-Path $osDiskPath)) {
-        Write-Host "Creating OS disk for $vmName..."
-        New-VHD -Path $osDiskPath -SizeBytes $vmOSDiskSize
-        Add-VMHardDiskDrive -VMName $vmName -Path $osDiskPath -ControllerType SCSI
-    } else {
-        Write-Host "OS disk for $vmName already exists. Attaching."
-        Add-VMHardDiskDrive -VMName $vmName -Path $osDiskPath -ControllerType SCSI
-    }
-
-    # Create and attach Ceph disk if it doesn't exist
-    if (-not (Test-Path $cephDiskPath)) {
-        Write-Host "Creating Ceph disk for $vmName..."
-        New-VHD -Path $cephDiskPath -SizeBytes $vmCephDiskSize 
-        Add-VMHardDiskDrive -VMName $vmName -Path $cephDiskPath -ControllerType SCSI
-    } else {
-        Write-Host "Ceph disk for $vmName already exists. Attaching."
-        Add-VMHardDiskDrive -VMName $vmName -Path $cephDiskPath -ControllerType SCSI
-    }
-
-    if ((Get-VMFirmware -VMName $vmName).EnableSecureBoot) {
-        Write-Host "Disabling Secure Boot for $vmName..."
-        Set-VMFirmware -VMName $vmName -EnableSecureBoot Off
-    } else {
-        Write-Host "Secure Boot is already disabled for $vmName. Skipping."
-    }
-
-    # 4. Attach the Proxmox ISO to the SCSI controller
-    if (Get-VMDvdDrive -VMName $vmName -ErrorAction SilentlyContinue) {
-        Write-Host "DVD drive already exists for $vmName. Updating ISO path."
-    } else {
-        Write-Host "Adding DVD drive for $vmName..."
-        Add-VMDvdDrive -VMName $vmName -Path $isoPath -ControllerNumber 0 -ControllerLocation 1
-    }
-    
-    # 5. Connect to the Virtual Switch
-    if ((Get-VMNetworkAdapter -VMName $vmName).SwitchName -ne $switchName) {
-        Connect-VMNetworkAdapter -VMName $vmName -SwitchName $switchName
-    } else {
-        Write-Host "VM '$vmName' is already connected to the correct switch. Skipping."
-    }
-    
-    # 6. MANDATORY: Expose virtualization extensions for nested KVM
-    if (-not (Get-VMProcessor -VMName $vmName).ExposeVirtualizationExtensions) {
-        Write-Host "Enabling nested virtualization for $vmName..."
-        Set-VMProcessor -VMName $vmName -ExposeVirtualizationExtensions $true
-        Write-Host "$vmName created successfully."
-    } else {
-        Write-Host "Nested virtualization is already enabled for $vmName. Skipping."
-    }
-    
-}
-
-Write-Host "--- All VMs have been created. ---"
+.\scripts\create-pve-nodes.ps1
 ```
 
 ### 4. VM Hardware Specifications
@@ -172,7 +58,6 @@ The script creates VMs with the following recommended settings:
 ## 💿 Phase 2: Proxmox VE 9.1.1 Installation
 Boot the VM from the `proxmox-ve_9.1-1.iso`.
 **Network Config:**
-*   **Interface:** `ens3` (vmxnet3)
 *   **Hostname:** `pve-node1.lab.local`
 *   **IP Address:** `10.0.0.100`
 *   **Gateway:** `10.0.0.138`
