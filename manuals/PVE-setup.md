@@ -67,7 +67,29 @@ Complete installation and access the Web UI at: `https://10.0.0.100:8006`
 
 ---
 
-## 📸 Phase 2.1: Configure Host SSH Access
+## � Phase 2.1: Configure Local Hosts File
+Before setting up SSH, it's highly recommended to add the Proxmox nodes to your local machine's `hosts` file. This allows you to connect using friendly names (like `pve-node1`) instead of IP addresses.
+
+### For Windows Hosts
+Open PowerShell as an **Administrator** and run the following commands to append the entries:
+```powershell
+$hostsPath = "$env:windir\System32\drivers\etc\hosts"
+Add-Content -Path $hostsPath -Value "10.0.0.100`tpve-node1"
+Add-Content -Path $hostsPath -Value "10.0.0.101`tpve-node2"
+Add-Content -Path $hostsPath -Value "10.0.0.102`tpve-node3"
+```
+
+### For macOS & Linux Hosts
+Open a terminal and use `sudo` to append the entries to your `/etc/hosts` file:
+```bash
+echo "10.0.0.100 pve-node1" | sudo tee -a /etc/hosts
+echo "10.0.0.101 pve-node2" | sudo tee -a /etc/hosts
+echo "10.0.0.102 pve-node3" | sudo tee -a /etc/hosts
+```
+
+---
+
+## 📸 Phase 2.2: Configure Host SSH Access
 To manage your Proxmox nodes from your main computer, set up SSH key authentication for passwordless login.
 
 ### For Windows Hosts
@@ -84,7 +106,7 @@ Accept the default file location and optionally add a passphrase.
 This command appends your public key to the `authorized_keys` file on the Proxmox node. You will be prompted for the node's root password.
 ```powershell copy
 $key = Get-Content "$env:USERPROFILE\.ssh\id_rsa.pub"
-ssh root@pve-node1.lab.local "mkdir -p ~/.ssh && echo `"$key`" >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"
+ssh root@pve-node1 "mkdir -p ~/.ssh && echo `"$key`" >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"
 ```
 *Repeat this for `pve-node2.lab.local` and `pve-node3.lab.local` once they are created.*
 
@@ -101,43 +123,42 @@ Accept the default file location and optionally add a passphrase.
 **2. Copy Public Key using `ssh-copy-id`:**
 This is the easiest method. You will be prompted for the root password for each node.
 ```bash copy
-ssh-copy-id root@pve-node1.lab.local
-# After creating the other nodes, run:
-# ssh-copy-id root@pve-node2.lab.local
-# ssh-copy-id root@pve-node3.lab.local
+ssh-copy-id root@pve-node1
+ssh-copy-id root@pve-node2
+ssh-copy-id root@pve-node3
 ```
 
 ### Verify Access
 You should now be able to SSH into the Proxmox node from your host machine without a password.
 ```bash copy
-ssh root@pve-node1.lab.local
+ssh root@pve-node<#>
 ```
 
 ---
 
-## ⚙️ Phase 2.2: System & Repository Configuration
+## ⚙️ Phase 2.3: System & Repository Configuration
 After installation, it's crucial to switch from the enterprise repositories to the non-subscription ones to avoid errors and keep your system up-to-date.
 
 ### Run Repository Setup Script
 Instead of running commands one-by-one, use the provided script to handle the repository changes. Run these steps on each Proxmox node.
 
 **1. Copy the Script to the Node**
-From your host machine, copy the `setup_repos.sh` script to the Proxmox node using `scp` (replace `10.0.0.100` with your node's IP):
+From your host machine, copy the `setup-apt-sources.sh` script to the Proxmox node using `scp` (replace `pve-node<#>` with node name):
 ```bash
-scp scripts/setup_repos.sh root@10.0.0.100:/root/
+scp scripts/setup-apt-sources.sh root@pve-node<#>:/root/
 ```
 
 **2. Connect to the Node and Run the Script**
 SSH into the node, make the script executable, and run it:
 ```bash
-ssh root@10.0.0.100
-chmod +x /root/setup_repos.sh
-/root/setup_repos.sh
+ssh root@pve-node<#>
+chmod +x /root/setup-apt-sources.sh
+/root/setup-apt-sources.sh
 ```
 
 ---
 
-## 🤖 Phase 2.3: Configure Terraform API Access (Optional)
+## 🤖 Phase 2.4: Configure Terraform API Access (Optional)
 For managing your Proxmox environment through Infrastructure as Code (IaC), you can use Terraform. This requires setting up an API token for secure, password-less authentication.
 
 **Run these commands on `pve-node1` to create a dedicated user, role, and API token for Terraform:**
