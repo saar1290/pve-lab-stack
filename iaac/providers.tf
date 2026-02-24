@@ -37,7 +37,6 @@ terraform {
 
 provider "proxmox" {
   endpoint  = "https://${var.proxmox_host}:8006/"
-  api_token = "terraform@pve!terraform-token=c51e5820-257e-4ac2-8d09-1d9900a649be"
   insecure  = true
   ssh {
     agent = false

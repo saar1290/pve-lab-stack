@@ -248,7 +248,7 @@ Ceph provides a resilient, distributed storage backend directly within Proxmox, 
 ### 1. Install Ceph
 From the Proxmox UI on **one node**:
 1.  Go to `Datacenter` -> `Ceph`.
-2.  Click `Install Ceph`. Choose the `Reef` version.
+2.  Click `Install Ceph`. Choose the `Squid` version.
 3.  Wait for the installation to complete across all nodes.
 
 ### 2. Create Monitors and Managers
