@@ -67,92 +67,7 @@ Complete installation and access the Web UI at: `https://10.0.0.100:8006`
 
 ---
 
-## ⚙️ Phase 2.1: System & Repository Configuration
-After installation, it's crucial to switch from the enterprise repositories to the non-subscription ones to avoid errors and keep your system up-to-date.
-
-### Create and Run Repository Setup Script
-Instead of running commands one-by-one, create a single script to handle the repository changes. Run these steps on each Proxmox node.
-
-**1. Create the Script File**
-Use `nano` or your preferred editor to create a new script file and paste the following content into it.
-
-`nano /root/setup_repos.sh`
-```bash copy
-#!/bin/bash
-#
-# This script configures APT repositories for Proxmox VE and Ceph.
-# It removes the enterprise repositories and adds the non-subscription ones
-# using the modern .sources format.
-#
-
-# --- Configuration ---
-PVE_ENTERPRISE_SOURCES="/etc/apt/sources.list.d/pve-enterprise.sources"
-CEPH_ENTERPRISE_SOURCES="/etc/apt/sources.list.d/ceph.sources"
-
-PVE_NO_SUB_SOURCES="/etc/apt/sources.list.d/proxmox.sources"
-CEPH_NO_SUB_SOURCES="/etc/apt/sources.list.d/ceph.sources"
-
-# Detect the Debian release codename (e.g., trixie)
-SUITE=$(grep "VERSION_CODENAME=" /etc/os-release | cut -d'=' -f2)
-if [ -z "$SUITE" ]; then
-    echo "Error: Could not detect Debian release codename."
-    exit 1
-fi
-
-echo "Detected Debian release: $SUITE"
-
-# --- PVE Repositories ---
-echo "Configuring PVE repositories..."
-# Remove enterprise repo to avoid conflicts
-if [ -f "$PVE_ENTERPRISE_SOURCES" ]; then
-    echo "Disabling PVE enterprise repository..."
-    rm -f "$PVE_ENTERPRISE_SOURCES"
-fi
-
-# Create the non-subscription repository file for PVE
-cat > "$PVE_NO_SUB_SOURCES" <<EOF
-Types: deb
-URIs: http://download.proxmox.com/debian/pve
-Suites: $SUITE
-Components: pve-no-subscription
-Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
-EOF
-
-# --- Ceph Repositories ---
-echo "Configuring Ceph repositories..."
-# Remove enterprise ceph repo to avoid conflicts
-if [ -f "$CEPH_ENTERPRISE_SOURCES" ]; then
-    echo "Disabling Ceph enterprise repository..."
-    rm -f "$CEPH_ENTERPRISE_SOURCES"
-fi
-
-# Create the non-subscription repository file for Ceph Squid
-cat > "$CEPH_NO_SUB_SOURCES" <<EOF
-Types: deb
-URIs: http://download.proxmox.com/debian/ceph-squid
-Suites: $SUITE
-Components: no-subscription
-Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
-EOF
-
-# --- Finalization ---
-echo "Updating package lists and upgrading the system..."
-apt-get update && apt-get dist-upgrade -y
-
-echo "Repository configuration complete."
-```
-
-**2. Make the Script Executable**
-```bash
-chmod +x /root/setup_repos.sh
-```
-
-**3. Run the Script**
-```bash
-/root/setup_repos.sh
-```
----
-## 📸 Phase 2.3: Configure Host SSH Access
+## 📸 Phase 2.1: Configure Host SSH Access
 To manage your Proxmox nodes from your main computer, set up SSH key authentication for passwordless login.
 
 ### For Windows Hosts
@@ -200,7 +115,29 @@ ssh root@pve-node1.lab.local
 
 ---
 
-## 🤖 Phase 2.4: Configure Terraform API Access (Optional)
+## ⚙️ Phase 2.2: System & Repository Configuration
+After installation, it's crucial to switch from the enterprise repositories to the non-subscription ones to avoid errors and keep your system up-to-date.
+
+### Run Repository Setup Script
+Instead of running commands one-by-one, use the provided script to handle the repository changes. Run these steps on each Proxmox node.
+
+**1. Copy the Script to the Node**
+From your host machine, copy the `setup_repos.sh` script to the Proxmox node using `scp` (replace `10.0.0.100` with your node's IP):
+```bash
+scp scripts/setup_repos.sh root@10.0.0.100:/root/
+```
+
+**2. Connect to the Node and Run the Script**
+SSH into the node, make the script executable, and run it:
+```bash
+ssh root@10.0.0.100
+chmod +x /root/setup_repos.sh
+/root/setup_repos.sh
+```
+
+---
+
+## 🤖 Phase 2.3: Configure Terraform API Access (Optional)
 For managing your Proxmox environment through Infrastructure as Code (IaC), you can use Terraform. This requires setting up an API token for secure, password-less authentication.
 
 **Run these commands on `pve-node1` to create a dedicated user, role, and API token for Terraform:**
