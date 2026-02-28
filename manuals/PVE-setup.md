@@ -162,6 +162,26 @@ chmod +x /root/setup-apt-sources.sh
 *   **Create Cluster:** Node 1 UI > `Datacenter` > `Cluster` > `Create Cluster` (Name: `PROX-LAB`).
 *   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste Info.
 
+### (Optional) Maximize Network Speed (Jumbo Frames / MTU 9000)
+If you have a 5Gbps or 10Gbps network end-to-end, enabling Jumbo Frames will massively improve throughput and reduce CPU overhead. **This strictly requires that your physical network switch and cables support Jumbo Frames.**
+
+**1. Windows Host Setup (Physical NIC & Hyper-V vSwitch):**
+1. Right-click your physical Network Adapter in Windows (`ncpa.cpl`) > **Properties** > **Configure** > **Advanced**.
+2. Find **Jumbo Packet** (or Jumbo Frame) and set the value to **9014 Bytes** (or 9000). Click OK. *(Your connection will briefly drop).*
+3. Open an Elevated PowerShell (Run as Administrator) and apply it to the Hyper-V virtual switch:
+   ```powershell
+   Set-NetIPInterface -InterfaceAlias "vEthernet (Proxmox)" -AddressFamily IPv4 -NlMtuBytes 9000
+   ```
+
+**2. Proxmox Node Setup:**
+For **each** Proxmox Node in your cluster:
+1. Open the Proxmox Web UI, select the node, and go to **Network**.
+2. Double-click the physical interface (e.g., `eth0` or `enp0s18`), change **MTU** to `9000`, and click OK.
+3. Double-click the bridge `vmbr0`, change **MTU** to `9000`, and click OK.
+4. Click **Apply Configuration** at the top.
+
+*You can verify this is working from your Windows side by pinging a Proxmox node with an unfragmented 8972-byte packet: `ping 10.0.0.100 -f -l 8972`*
+
 ---
 
 ## 🤖 Phase 2.5: Configure Terraform API Access (Optional)

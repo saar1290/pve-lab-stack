@@ -34,6 +34,8 @@ resource "proxmox_virtual_environment_vm" "harbor_vm" {
   network_device {
     enabled = true
     bridge  = "vmbr0"
+    model   = "virtio"
+    mtu     = 9000
   }
 
   disk {

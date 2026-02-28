@@ -194,3 +194,38 @@ resource "null_resource" "set_harbor_admin_password" {
 
   depends_on = [null_resource.harbor_health_check]
 }
+
+resource "null_resource" "harbor_daemon_setup" {
+  triggers = {
+    harbor_installation_dir = local.harbor_installation_dir
+  }
+
+  provisioner "file" {
+    source = "${path.root}/scripts/install-harbor-service.sh"
+    destination = "/tmp/install-harbor-service.sh"
+
+    connection {
+      type        = "ssh"
+      user        = "harbor"
+      host        = var.harbor_ip
+      private_key = local_file.harbor_vm_ssh_key.content
+    }
+  }
+
+  provisioner "remote-exec" {
+    connection {
+      type        = "ssh"
+      user        = "harbor"
+      host        = var.harbor_ip
+      private_key = local_file.harbor_vm_ssh_key.content
+    }
+
+    inline = [
+      "chmod +x /tmp/install-harbor-service.sh",
+      "dos2unix /tmp/install-harbor-service.sh",
+      "sudo /tmp/install-harbor-service.sh ${self.triggers.harbor_installation_dir}"
+    ]
+  }
+
+  depends_on = [null_resource.set_harbor_admin_password]
+}
