@@ -51,7 +51,7 @@ resource "null_resource" "write_harbor_certificates_files" {
   }
   provisioner "remote-exec" {
     connection {
-      type = "ssh"
+      type        = "ssh"
       user        = "harbor"
       host        = var.harbor_ip
       private_key = local_file.harbor_vm_ssh_key.content

@@ -3,7 +3,7 @@ resource "proxmox_virtual_environment_vm" "harbor_vm" {
   name        = local.harbor_vm_name
   description = "Managed by Terraform"
   tags        = ["terraform", "ubuntu", "harbor"]
-  node_name   = var.pve_node # specify the node for VM creation, can be changed to other nodes in the cluster if needed
+  node_name   = var.pve_nodes[2] # specify the node for VM creation, can be changed to other nodes in the cluster if needed
 
   # if agent is not enabled, the VM may not be able to shutdown properly, and may need to be forced off
   stop_on_destroy = true
@@ -35,7 +35,6 @@ resource "proxmox_virtual_environment_vm" "harbor_vm" {
     enabled = true
     bridge  = "vmbr0"
     model   = "virtio"
-    mtu     = 9000
   }
 
   disk {
@@ -70,22 +69,11 @@ resource "proxmox_virtual_environment_vm" "harbor_vm" {
   }
 }
 
-# Download Ubuntu cloud image in QCOW2 format for Harbor VM provisioning
-resource "proxmox_virtual_environment_download_file" "ubuntu_qcow2_img" {
-  content_type = "import"
-  datastore_id = var.image_datastore
-  node_name    = var.pve_node
-  url          = var.ubuntu_img_url
-  # need to rename the file to *.qcow2 to indicate the actual file format for import
-  file_name = replace(basename(var.ubuntu_img_url), ".img", ".qcow2")
-  overwrite = false
-}
-
 # Cloud-init user data for Harbor VM provisioning
 resource "proxmox_virtual_environment_file" "harbor_vm_cloud_init_userdata" {
   content_type = "snippets"
   datastore_id = var.image_datastore
-  node_name    = var.pve_node
+  node_name    = var.pve_nodes[2] # specify the node for file download, can be changed to other nodes in the cluster if needed
 
   source_raw {
     data = <<-EOF

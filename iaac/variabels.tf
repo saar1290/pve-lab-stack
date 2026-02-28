@@ -1,8 +1,8 @@
 locals {
   # General variables
-  ssl_certs_dir           = "${path.root}/ssl"
-  ssh_keys_dir            = "${path.root}/ssh"
-  nodes_san_dns_names     = [for node in var.pve_nodes : "${node}.${var.domain}"]
+  ssl_certs_dir       = "${path.root}/ssl"
+  ssh_keys_dir        = "${path.root}/ssh"
+  nodes_san_dns_names = [for node in var.pve_nodes : "${node}.${var.domain}"]
   # Harbor variables
   harbor_vm_name          = "harbor"
   harbor_data_location    = "~/harbor-data"
@@ -53,11 +53,6 @@ variable "locality" {
 
 variable "domain" {
   description = "The domain for the CA certificate"
-  type        = string
-}
-
-variable "pve_node" {
-  description = "The Proxmox VE node to create the VM on"
   type        = string
 }
 
@@ -114,6 +109,16 @@ variable "remote_repositories" {
     project_name = string
   }))
   default = []
+}
+
+variable "rke2_node_names" {
+  description = "List of RKE2 node names"
+  type        = list(string)
+}
+
+variable "rke2_node_ips" {
+  description = "List of RKE2 node IP addresses"
+  type        = list(string)
 }
 
 # variable "cert_manager_version" {

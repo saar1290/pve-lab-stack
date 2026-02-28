@@ -5,3 +5,4 @@ terraform*
 
 # Ignore SSL certificates and keys
 ssl/*
+ssh/*
