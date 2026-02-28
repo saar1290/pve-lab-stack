@@ -10,6 +10,10 @@
 #   value = module.kind-cluster-stack.argocd_url
 # }
 
-# output "harbor_admin_password" {
-#   value = module.kind-cluster-stack.harbor_admin_password
-# }
+output "harbor_admin_username" {
+  value = module.lab-stack.harbor_admin_username
+}
+
+output "harbor_vm_ip" {
+  value = module.lab-stack.harbor_vm_ip
+}

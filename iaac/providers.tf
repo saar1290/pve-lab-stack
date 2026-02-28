@@ -36,16 +36,16 @@ terraform {
 }
 
 provider "proxmox" {
-  endpoint  = "https://${var.proxmox_host}:8006/"
-  insecure  = true
+  endpoint = "https://${var.proxmox_host}:8006/"
+  insecure = true
   ssh {
-    agent = false
-    username = "root"
+    agent       = false
+    username    = "root"
     private_key = file("~/.ssh/id_ed25519")
     node {
       address = "10.0.0.100"
-      port = 22
-      name = "pve-node1"
+      port    = 22
+      name    = "pve-node1"
     }
   }
 }

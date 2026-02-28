@@ -38,7 +38,7 @@ resource "local_file" "ca_private_key_pem" {
 # Import CA to Windows Trusted Root Certification Authorities store
 resource "null_resource" "import_ca_to_windows_trusted_root" {
   provisioner "local-exec" {
-    command = "Start-Process powershell -Verb RunAs -ArgumentList '-Command', 'certutil -addstore -f Root ${path.cwd}/ssl/ca.crt'"
-    interpreter = [ "PowerShell" ]
+    command     = "Start-Process powershell -Verb RunAs -ArgumentList '-Command', 'certutil -addstore -f Root ${path.cwd}/ssl/ca.crt'"
+    interpreter = ["PowerShell"]
   }
 }

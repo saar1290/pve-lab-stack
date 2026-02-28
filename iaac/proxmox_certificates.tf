@@ -1,9 +1,9 @@
 resource "proxmox_virtual_environment_certificate" "proxmox_cert" {
-  count       = length(local.pve_nodes)
+  count       = length(var.pve_nodes)
   certificate = tls_locally_signed_cert.proxmox_cert.cert_pem
-  node_name   = local.pve_nodes[count.index]
+  node_name   = var.pve_nodes[count.index]
   private_key = sensitive(trimspace(tls_private_key.rsa-4096-proxmox.private_key_pem))
-  overwrite = true
+  overwrite   = true
 }
 
 resource "tls_private_key" "rsa-4096-proxmox" {

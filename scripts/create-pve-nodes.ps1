@@ -120,13 +120,22 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
         Write-Host "DVD drive is already the first boot device. Skipping." -ForegroundColor Yellow
     }
     
-    # 5. Connect to the Virtual Switch
+    # 5. Connect to the Virtual Switch and Enable MAC Spoofing
     $vmAdapter = Get-VMNetworkAdapter -VMName $vmName
     if ($vmAdapter.SwitchName -ne $switchName) {
         Write-Host "Connecting to virtual switch '$switchName'..." -ForegroundColor Gray
         Connect-VMNetworkAdapter -VMName $vmName -SwitchName $switchName
     } else {
         Write-Host "Already connected to the correct switch. Skipping." -ForegroundColor Yellow
+    }
+
+    # Enable MAC Address Spoofing (Required for nested VMs to communicate)
+    $vmAdapter = Get-VMNetworkAdapter -VMName $vmName # Refresh adapter object
+    if ($vmAdapter.MacAddressSpoofing -ne "On") {
+        Write-Host "Enabling MAC Address Spoofing..." -ForegroundColor Gray
+        Set-VMNetworkAdapter -VMName $vmName -MacAddressSpoofing On
+    } else {
+        Write-Host "MAC Address Spoofing is already enabled. Skipping." -ForegroundColor Yellow
     }
     
     # 6. MANDATORY: Expose virtualization extensions for nested KVM

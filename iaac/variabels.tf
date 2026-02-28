@@ -1,17 +1,24 @@
 locals {
-  # docker_certs_dir        = pathexpand("~/.docker/certs.d/${var.harbor_hostname}:443")
-  harbor_vm_name      = "harbor"
-  pve_nodes           = ["pve-node1", "pve-node2", "pve-node3"]
-  nodes_san_dns_names = [for node in local.pve_nodes : "${node}.${var.domain}"]
-  iso_storage_pool    = "cephfs"
-  # harbor_data_location    = pathexpand("~/harbor-data")
-  # harbor_installation_dir = pathexpand("~/harbor")
-  # default_admin_password  = "Harbor12345"
+  # General variables
+  ssl_certs_dir           = "${path.root}/ssl"
+  ssh_keys_dir            = "${path.root}/ssh"
+  nodes_san_dns_names     = [for node in var.pve_nodes : "${node}.${var.domain}"]
+  # Harbor variables
+  harbor_vm_name          = "harbor"
+  harbor_data_location    = "~/harbor-data"
+  harbor_installation_dir = "~/harbor"
+  default_admin_password  = "Harbor12345"
+  docker_certs_dir        = "/etc/docker/certs.d/${var.harbor_hostname}"
 }
 
 variable "proxmox_host" {
   description = "The Proxmox VE DNS name"
   type        = string
+}
+
+variable "pve_nodes" {
+  description = "List of Proxmox VE nodes in the cluster"
+  type        = list(string)
 }
 
 variable "ca_common_name" {
@@ -49,6 +56,56 @@ variable "domain" {
   type        = string
 }
 
+variable "pve_node" {
+  description = "The Proxmox VE node to create the VM on"
+  type        = string
+}
+
+variable "image_datastore" {
+  description = "The Proxmox VE datastore to store the VM image"
+  type        = string
+}
+
+variable "cloud_init_datastore" {
+  description = "The Proxmox VE datastore to store the cloud-init user data file"
+  type        = string
+}
+
+variable "vm_datastore" {
+  description = "The Proxmox VE datastore to store the VM disk"
+  type        = string
+}
+
+variable "ubuntu_img_url" {
+  description = "The URL of the Ubuntu cloud image to use for the VM"
+  type        = string
+}
+
+variable "default_gateway" {
+  description = "The default gateway for VMs in the lab"
+  type        = string
+}
+
+variable "harbor_version" {
+  description = "The Harbor installer version"
+  type        = string
+}
+
+variable "harbor_hostname" {
+  description = "The Harbor hostname"
+  type        = string
+}
+
+variable "harbor_ip" {
+  description = "The Harbor IP address"
+  type        = string
+}
+
+# variable "harbor_projects" {
+#   description = "The Harbor projects name"
+#   type        = list(string)
+# }
+
 # variable "cert_manager_version" {
 #   description = "The cert-manager chart version"
 #   type        = string
@@ -62,26 +119,6 @@ variable "domain" {
 # variable "vault_hostname" {
 #   description = "The Vault hostname"
 #   type        = string
-# }
-
-# variable "harbor_version" {
-#   description = "The Harbor installer version"
-#   type        = string
-# }
-
-# variable "harbor_hostname" {
-#   description = "The Harbor hostname"
-#   type        = string
-# }
-
-# variable "harbor_port" {
-#   description = "The Harbor port"
-#   type        = number
-# }
-
-# variable "harbor_projects" {
-#   description = "The Harbor projects name"
-#   type        = list(string)
 # }
 
 # variable "argocd_version" {

@@ -10,6 +10,10 @@
 #   value = "https://${var.argocd_hostname}"
 # }
 
-# output "harbor_admin_password" {
-#   value = nonsensitive(random_password.admin_password.result)
-# }
+output "harbor_admin_username" {
+  value = "harbor"
+}
+
+output "harbor_vm_ip" {
+  value = proxmox_virtual_environment_vm.harbor_vm.ipv4_addresses
+}
