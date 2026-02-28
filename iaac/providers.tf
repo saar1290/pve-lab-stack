@@ -51,11 +51,11 @@ provider "proxmox" {
 }
 
 # # Configure the Harbor Provider
-# provider "harbor" {
-#   url      = "https://${var.harbor_hostname}:${var.harbor_port}"
-#   username = "admin"
-#   password = random_password.admin_password.result
-# }
+provider "harbor" {
+  url      = "https://${var.harbor_hostname}"
+  username = "admin"
+  password = random_password.admin_password.result
+}
 
 # # Configure the Docker Provider
 # provider "docker" {

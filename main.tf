@@ -19,19 +19,19 @@ module "lab-stack" {
   harbor_version       = "v2.14.2"
   harbor_hostname      = "harbor.lab.local"
   harbor_ip            = "10.0.0.50"
-  # harbor_projects      = ["eco-system"]
-  # remote_repositories = [
-  #   {
-  #     provider     = "docker-hub"
-  #     endpoint     = "https://hub.docker.com"
-  #     project_name = "docker-proxy"
-  #   },
-  #   {
-  #     provider     = "docker-registry"
-  #     endpoint     = "https://quay.io"
-  #     project_name = "quay-proxy"
-  #   }
-  # ]
+  harbor_projects      = ["eco-system"]
+  remote_repositories = [
+    {
+      provider     = "docker-hub"
+      endpoint     = "https://hub.docker.com"
+      project_name = "docker-proxy"
+    },
+    {
+      provider     = "docker-registry"
+      endpoint     = "https://quay.io"
+      project_name = "quay-proxy"
+    }
+  ]
   # cert_manager_version = "v1.19.2"
   # vault_version        = "0.32.0"
   # vault_hostname       = "vault.saar-lab.local"

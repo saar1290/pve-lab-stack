@@ -101,10 +101,20 @@ variable "harbor_ip" {
   type        = string
 }
 
-# variable "harbor_projects" {
-#   description = "The Harbor projects name"
-#   type        = list(string)
-# }
+variable "harbor_projects" {
+  description = "The Harbor projects name"
+  type        = list(string)
+}
+
+variable "remote_repositories" {
+  description = "List of remote git repositories to sync with ArgoCD"
+  type = list(object({
+    provider     = string
+    endpoint     = string
+    project_name = string
+  }))
+  default = []
+}
 
 # variable "cert_manager_version" {
 #   description = "The cert-manager chart version"
@@ -136,12 +146,3 @@ variable "harbor_ip" {
 #   type        = string
 # }
 
-# variable "remote_repositories" {
-#   description = "List of remote git repositories to sync with ArgoCD"
-#   type = list(object({
-#     provider     = string
-#     endpoint     = string
-#     project_name = string
-#   }))
-#   default = []
-# }
