@@ -19,7 +19,9 @@ module "lab-stack" {
   harbor_version       = "v2.14.2"
   harbor_hostname      = "harbor.lab.local"
   harbor_ip            = "10.0.0.50"
-  harbor_projects      = ["eco-system"]
+  harbor_projects      = [
+    "eco-system"
+  ]
   remote_repositories = [
     {
       provider     = "docker-hub"
