@@ -21,6 +21,11 @@ variable "pve_nodes" {
   type        = list(string)
 }
 
+variable "pve_ips" {
+  description = "List of Proxmox VE nodes IP addresses in the cluster"
+  type        = list(string)
+}
+
 variable "ca_common_name" {
   description = "The common name for the CA certificate"
   type        = string
@@ -121,6 +126,11 @@ variable "rke2_node_ips" {
   type        = list(string)
 }
 
+variable "ingress_ip" {
+  description = "The IP address for the cluster ingress"
+  type        = string
+}
+
 # variable "cert_manager_version" {
 #   description = "The cert-manager chart version"
 #   type        = string
@@ -131,23 +141,23 @@ variable "rke2_node_ips" {
 #   type        = string
 # }
 
-# variable "vault_hostname" {
-#   description = "The Vault hostname"
-#   type        = string
-# }
+variable "vault_hostname" {
+  description = "The Vault hostname"
+  type        = string
+}
 
 # variable "argocd_version" {
 #   description = "The ArgoCD chart version"
 #   type        = string
 # }
 
-# variable "argocd_hostname" {
-#   description = "The ArgoCD hostname"
-#   type        = string
-# }
+variable "argocd_hostname" {
+  description = "The ArgoCD hostname"
+  type        = string
+}
 
-# variable "argocd_grpc_hostname" {
-#   description = "The ArgoCD gRPC hostname"
-#   type        = string
-# }
+variable "argocd_grpc_hostname" {
+  description = "The ArgoCD gRPC hostname"
+  type        = string
+}
 

@@ -43,9 +43,9 @@ provider "proxmox" {
     username    = "root"
     private_key = file("~/.ssh/id_ed25519")
     node {
-      address = "10.0.0.100"
+      address = "${var.proxmox_host}"
       port    = 22
-      name    = "pve-node1"
+      name    = "${var.proxmox_host}"
     }
   }
 }

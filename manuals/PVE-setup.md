@@ -229,13 +229,21 @@ The output will look like this:
 Your API token for Terraform is the `full-token-id` and `secret` combined, like this:
 `terraform@pve!terraform-token=2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d`
 
-**5. Configure Terraform Provider:**
-To use the token, set it as an environment variable in your terminal before running `terraform plan` or `terraform apply`. This is more secure than hardcoding it in your `.tf` files.
+**5. Set Terraform Environment Variable:**
+To use the token, set it as a persistent environment variable. This is more secure than hardcoding it in your `.tf` files.
 
 **On Windows (PowerShell):**
+Open a new PowerShell terminal and run the following command, replacing the example token with your own. This sets the variable permanently for your user account.
 ```powershell copy
-$env:PROXMOX_VE_API_TOKEN="terraform@pve!terraform-token=2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"
+[System.Environment]::SetEnvironmentVariable("PROXMOX_VE_API_TOKEN", "terraform@pve!terraform-token=2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d", "User")
 ```
+**IMPORTANT:** You must **restart your terminal or VS Code** for this change to take effect.
+
+To verify the variable was set, open a **new** PowerShell terminal and run:
+```powershell copy
+echo $env:PROXMOX_VE_API_TOKEN
+```
+You should see your token printed to the console.
 
 **On macOS & Linux:**
 ```bash copy

@@ -76,48 +76,6 @@ resource "null_resource" "harbor_install" {
   depends_on = [null_resource.harbor_download]
 }
 
-# Set hostname entries for Harbor and RKE2 nodes in the host machine's /etc/hosts file to allow access to Harbor and RKE2 nodes using their hostnames from the host machine
-resource "null_resource" "harbor_set_hostnames" {
-  triggers = {
-    harbor_hostname = var.harbor_hostname
-    harbor_ip       = var.harbor_ip
-    rke2_node1_name = var.rke2_node_names[0]
-    rke2_node1_ip   = var.rke2_node_ips[0]
-    rke2_node2_name = var.rke2_node_names[1]
-    rke2_node2_ip   = var.rke2_node_ips[1]
-    rke2_node3_name = var.rke2_node_names[2]
-    rke2_node3_ip   = var.rke2_node_ips[2]
-    domain          = var.domain
-  }
-
-  provisioner "file" {
-    source      = "${path.root}/scripts/set-hostnames.sh"
-    destination = "/tmp/set-hostnames.sh"
-
-    connection {
-      type        = "ssh"
-      user        = "harbor"
-      host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
-    }
-  }
-
-  provisioner "remote-exec" {
-    connection {
-      type        = "ssh"
-      user        = "harbor"
-      host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
-    }
-    inline = [
-      "chmod +x /tmp/set-hostnames.sh",
-      "dos2unix /tmp/set-hostnames.sh",
-      "/tmp/set-hostnames.sh ${var.harbor_hostname} ${var.harbor_ip} ${self.triggers.rke2_node1_name} ${self.triggers.rke2_node1_ip} ${self.triggers.rke2_node2_name} ${self.triggers.rke2_node2_ip} ${self.triggers.rke2_node3_name} ${self.triggers.rke2_node3_ip} ${self.triggers.domain}"
-    ]
-  }
-  depends_on = [null_resource.harbor_install]
-}
-
 # Health check for Harbor
 resource "null_resource" "harbor_health_check" {
   triggers = {
@@ -156,7 +114,7 @@ resource "null_resource" "harbor_health_check" {
 # Generate random password for Harbor admin user
 resource "random_password" "admin_password" {
   length  = 16
-  special = false  # Using no special characters to ensure bash/curl never break it
+  special = false # Using no special characters to ensure bash/curl never break it
   upper   = true
   lower   = true
   numeric = true

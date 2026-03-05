@@ -97,7 +97,7 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
         shell: /bin/bash
         sudo: ALL=(ALL) NOPASSWD:ALL
         ssh_authorized_keys:
-            - ${trimspace(tls_private_key.rke2_node_ssh_key.public_key_openssh)}
+          - ${trimspace(tls_private_key.rke2_node_ssh_key.public_key_openssh)}
     hostname: ${var.rke2_node_names[count.index]}.${var.domain}
     timezone: "Asia/Jerusalem"
     package_update: true
@@ -141,47 +141,4 @@ resource "tls_private_key" "rke2_node_ssh_key" {
 resource "local_file" "rke2_node_ssh_key" {
   content  = tls_private_key.rke2_node_ssh_key.private_key_pem
   filename = "${local.ssh_keys_dir}/rke2_node_ssh_key.pem"
-}
-
-# Set hostname entries for Harbor and RKE2 nodes in the host machine's /etc/hosts file to allow access to Harbor and RKE2 nodes using their hostnames from the host machine
-resource "null_resource" "rke2_set_hostnames" {
-  count = length(var.rke2_node_names)
-  triggers = {
-    harbor_hostname = var.harbor_hostname
-    harbor_ip       = var.harbor_ip
-    rke2_node1_name = var.rke2_node_names[0]
-    rke2_node1_ip   = var.rke2_node_ips[0]
-    rke2_node2_name = var.rke2_node_names[1]
-    rke2_node2_ip   = var.rke2_node_ips[1]
-    rke2_node3_name = var.rke2_node_names[2]
-    rke2_node3_ip   = var.rke2_node_ips[2]
-    domain          = var.domain
-  }
-
-  provisioner "file" {
-    source      = "${path.root}/scripts/set-hostnames.sh"
-    destination = "/tmp/set-hostnames.sh"
-
-    connection {
-      type        = "ssh"
-      user        = "rke2"
-      host        = var.rke2_node_ips[count.index]
-      private_key = local_file.rke2_node_ssh_key.content
-    }
-  }
-
-  provisioner "remote-exec" {
-    connection {
-      type        = "ssh"
-      user        = "rke2"
-      host        = var.rke2_node_ips[count.index]
-      private_key = local_file.rke2_node_ssh_key.content
-    }
-    inline = [
-      "chmod +x /tmp/set-hostnames.sh",
-      "dos2unix /tmp/set-hostnames.sh",
-      "/tmp/set-hostnames.sh ${var.harbor_hostname} ${var.harbor_ip} ${self.triggers.rke2_node1_name} ${self.triggers.rke2_node1_ip} ${self.triggers.rke2_node2_name} ${self.triggers.rke2_node2_ip} ${self.triggers.rke2_node3_name} ${self.triggers.rke2_node3_ip} ${self.triggers.domain}"
-    ]
-  }
-  depends_on = [proxmox_virtual_environment_vm.rke2_node]
 }

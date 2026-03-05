@@ -2,6 +2,7 @@ module "lab-stack" {
   source               = "./iaac"
   proxmox_host         = "prox.lab.local"
   pve_nodes            = ["pve-node1", "pve-node2", "pve-node3"]
+  pve_ips              = ["10.0.0.100", "10.0.0.102", "10.0.0.103"]
   domain               = "lab.local"
   ca_common_name       = "lab-ca"
   organization         = "Saar Lab"
@@ -14,6 +15,7 @@ module "lab-stack" {
   vm_datastore         = "k8s-vm-disks"
   ubuntu_img_url       = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
   default_gateway      = "10.0.0.138"
+  ingress_ip           = "10.0.0.200"
   # Harbor variables
   harbor_version  = "v2.14.2"
   harbor_hostname = "harbor.lab.local"
@@ -45,8 +47,8 @@ module "lab-stack" {
   ]
   # cert_manager_version = "v1.19.2"
   # vault_version        = "0.32.0"
-  # vault_hostname       = "vault.saar-lab.local"
+  vault_hostname = "vault.lab.local"
   # argocd_version       = "9.3.5"
-  # argocd_hostname      = "argocd.saar-lab.local"
-  # argocd_grpc_hostname = "argocd-grpc.saar-lab.local" 
+  argocd_hostname      = "argocd.lab.local"
+  argocd_grpc_hostname = "argocd-grpc.lab.local"
 }

@@ -3,27 +3,50 @@
 # Input parameters
 HARBOR_HOSTNAME=$1
 HARBOR_IP=$2
-RKE2_NODE1_NAME=$3
-RKE2_NODE1_IP=$4
-RKE2_NODE2_NAME=$5
-RKE2_NODE2_IP=$6
-RKE2_NODE3_NAME=$7
-RKE2_NODE3_IP=$8
+ARGOCD_HOSTNAME=$3
+ARGOCD_GRPC_HOSTNAME=$4
+VAULT_HOSTNAME=$5
+INGRESS_IP=$6
+RKE2_NODES=$7
+RKE2_IPS=$8
 DOMAIN=$9
 
 # Set hostname entry for Harbor and RKE2 nodes in the host machine's /etc/hosts file to allow access to Harbor and RKE2 nodes using their hostnames from the host machine
 HARBOR_NAME_ENTRY="${HARBOR_IP} ${HARBOR_HOSTNAME}"
-RKE2_NODE1_ENTRY="${RKE2_NODE1_IP} ${RKE2_NODE1_NAME}.${DOMAIN}"
-RKE2_NODE2_ENTRY="${RKE2_NODE2_IP} ${RKE2_NODE2_NAME}.${DOMAIN}"
-RKE2_NODE3_ENTRY="${RKE2_NODE3_IP} ${RKE2_NODE3_NAME}.${DOMAIN}"
+ARGOCD_NAME_ENTRY="${INGRESS_IP} ${ARGOCD_HOSTNAME}"
+ARGOCD_GRPC_NAME_ENTRY="${INGRESS_IP} ${ARGOCD_GRPC_HOSTNAME}"
+VAULT_NAME_ENTRY="${INGRESS_IP} ${VAULT_HOSTNAME}"
 
-# Add hostnames entry to /etc/hosts if it doesn't already exist
-if grep -q "$HARBOR_HOSTNAME" /etc/hosts && grep -q "$RKE2_NODE1_NAME" /etc/hosts && grep -q "$RKE2_NODE2_NAME" /etc/hosts && grep -q "$RKE2_NODE3_NAME" /etc/hosts; then
-    echo "Hostname entries already exist in /etc/hosts"
-else
-    echo "Adding hostname entry to /etc/hosts"
-    sudo sh -c "echo '$HARBOR_NAME_ENTRY' >> /etc/hosts" 2>/dev/null
-    sudo sh -c "echo '$RKE2_NODE1_ENTRY' >> /etc/hosts" 2>/dev/null
-    sudo sh -c "echo '$RKE2_NODE2_ENTRY' >> /etc/hosts" 2>/dev/null
-    sudo sh -c "echo '$RKE2_NODE3_ENTRY' >> /etc/hosts" 2>/dev/null
-fi
+# Split comma-separated strings into arrays
+IFS=',' read -ra RKE2_NODES_ARR <<< "$RKE2_NODES"
+IFS=',' read -ra RKE2_IPS_ARR  <<< "$RKE2_IPS"
+
+# Loop through RKE2 nodes and add hostname entries to /etc/hosts
+for i in "${!RKE2_NODES_ARR[@]}"; do
+    NODE="${RKE2_NODES_ARR[$i]}"
+    IP="${RKE2_IPS_ARR[$i]}"
+    NODE_ENTRY="${IP} ${NODE}.${DOMAIN}"
+    if grep -q "${NODE}" /etc/hosts; then
+        echo "Hostname entry for ${NODE} already exists in /etc/hosts"
+    else
+        echo "Adding hostname entry for ${NODE} to /etc/hosts"
+        sudo sh -c "echo '$NODE_ENTRY' >> /etc/hosts" 2>/dev/null
+    fi
+done
+
+# Add hostname entries to /etc/hosts if they don't already exist
+add_entry() {
+    local entry="$1"
+    local hostname="$2"
+    if grep -q "$hostname" /etc/hosts; then
+        echo "Hostname entry for $hostname already exists in /etc/hosts"
+    else
+        echo "Adding hostname entry: $entry"
+        sudo sh -c "echo '$entry' >> /etc/hosts" 2>/dev/null
+    fi
+}
+
+add_entry "$HARBOR_NAME_ENTRY"      "$HARBOR_HOSTNAME"
+add_entry "$ARGOCD_NAME_ENTRY"      "$ARGOCD_HOSTNAME"
+add_entry "$ARGOCD_GRPC_NAME_ENTRY" "$ARGOCD_GRPC_HOSTNAME"
+add_entry "$VAULT_NAME_ENTRY"       "$VAULT_HOSTNAME"
