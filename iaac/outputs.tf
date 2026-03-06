@@ -23,5 +23,5 @@ output "harbor_url" {
 }
 
 output "harbor_vm_ip" {
-  value = proxmox_virtual_environment_vm.harbor_vm.ipv4_addresses[1][0]
+  value = var.harbor_ip
 }

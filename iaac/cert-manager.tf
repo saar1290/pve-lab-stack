@@ -15,7 +15,10 @@ resource "helm_release" "cert_manager" {
       value = "true"
     }
   ]
-  depends_on = [kind_cluster.default]
+  depends_on = [
+    null_resource.rke2_kubeconfig,
+    null_resource.kubeconfig_update
+  ]
 }
 
 # Generate private key for cert-manager subCA
@@ -98,6 +101,7 @@ YAML
   depends_on = [
     helm_release.cert_manager,
     kubernetes_secret_v1.cert_manager_ca_secret,
-    kind_cluster.default
+    null_resource.rke2_kubeconfig,
+    null_resource.kubeconfig_update
   ]
 }

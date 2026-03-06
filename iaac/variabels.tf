@@ -126,6 +126,11 @@ variable "rke2_node_ips" {
   type        = list(string)
 }
 
+variable "kube_vip_version" {
+  description = "The version of kube-vip to use"
+  type        = string
+}
+
 variable "rke2_vip" {
   description = "Virtual IP for the RKE2 control-plane HA endpoint (managed by kube-vip)"
   type        = string
@@ -136,10 +141,10 @@ variable "ingress_ip" {
   type        = string
 }
 
-# variable "cert_manager_version" {
-#   description = "The cert-manager chart version"
-#   type        = string
-# }
+variable "cert_manager_version" {
+  description = "The cert-manager chart version"
+  type        = string
+}
 
 # variable "vault_version" {
 #   description = "The Vault chart version"

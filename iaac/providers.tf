@@ -68,28 +68,19 @@ provider "harbor" {
 #   }
 # }
 
-# # Configure the Helm Provider
-# provider "helm" {
-#   kubernetes = {
-#     host                   = kind_cluster.default.endpoint
-#     client_certificate     = kind_cluster.default.client_certificate
-#     client_key             = kind_cluster.default.client_key
-#     cluster_ca_certificate = kind_cluster.default.cluster_ca_certificate
-#   }
-# }
+# Configure the Helm Provider
+provider "helm" {
+  kubernetes = {
+    config_path = "~/.kube/config.yaml"
+  }
+}
 
-# # Configure the Kubernetes Provider
-# provider "kubernetes" {
-#   host                   = kind_cluster.default.endpoint
-#   client_certificate     = kind_cluster.default.client_certificate
-#   client_key             = kind_cluster.default.client_key
-#   cluster_ca_certificate = kind_cluster.default.cluster_ca_certificate
-# }
+# Configure the Kubernetes Provider
+provider "kubernetes" {
+  config_path = "~/.kube/config.yaml"
+}
 
 # # Configure the kubectl Provider
-# provider "kubectl" {
-#   host                   = kind_cluster.default.endpoint
-#   client_certificate     = kind_cluster.default.client_certificate
-#   client_key             = kind_cluster.default.client_key
-#   cluster_ca_certificate = kind_cluster.default.cluster_ca_certificate
-# }
+provider "kubectl" {
+  config_path = "~/.kube/config.yaml"
+}

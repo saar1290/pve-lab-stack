@@ -85,7 +85,7 @@ resource "null_resource" "rke2_node_provisioning_delay" {
   count = length(var.rke2_node_names)
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
-    command = "Start-Sleep -Seconds 30"
+    command     = "Start-Sleep -Seconds 30"
   }
 }
 
@@ -143,14 +143,18 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
           spec:
             containers:
             - name: kube-vip
-              image: ghcr.io/kube-vip/kube-vip:v0.8.7
+              image: ghcr.io/kube-vip/kube-vip:${var.kube_vip_version}
               args:
               - manager
               env:
               - name: vip_arp
                 value: "true"
+              - name: vip_leaderelection
+                value: "true"
               - name: port
                 value: "6443"
+              - name: address
+                value: ${var.rke2_vip}
               - name: vip_interface
                 value: eth0
               - name: vip_cidr
@@ -161,10 +165,20 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
                 value: kube-system
               - name: vip_ddns
                 value: "false"
+              - name: vip_servicesinterface
+                value: "eth0"
               - name: svc_enable
-                value: "false"
-              - name: vip_address
-                value: ${var.rke2_vip}
+                value: "true"
+              - name: svc_election
+                value: "true"
+              - name: vip_subnet
+                value: "24"
+              - name: lb_enable
+                value: "true"
+              - name: lb_port
+                value: "6443"
+              - name: lb_fwdmethod
+                value: "masquerade"
               securityContext:
                 capabilities:
                   add:
@@ -219,4 +233,22 @@ resource "local_file" "rke2_node_ssh_key" {
 resource "random_password" "rke2_token" {
   length  = 32
   special = false
-}    
+}
+
+# Waiting for the RKE2 server to be ready then fetch the kubeconfig file from the first node to the local machine, this is needed for later provisioning steps that require access to the cluster, such as deploying kube-vip and other cluster components, and also for user access to the cluster after provisioning
+resource "null_resource" "rke2_kubeconfig" {
+  provisioner "local-exec" {
+    interpreter = ["PowerShell", "-Command"]
+    command = "sleep 30; scp -o StrictHostKeyChecking=no -i ${local.ssh_keys_dir}/rke2_node_ssh_key.pem rke2@${var.rke2_node_ips[0]}:/etc/rancher/rke2/rke2.yaml ${pathexpand("~/.kube/config")}"
+  }
+  depends_on = [ proxmox_virtual_environment_vm.rke2_node ]
+}
+
+# Replace the cluster API server address in the kubeconfig file with the VIP for HA access
+resource "null_resource" "kubeconfig_update" {
+  provisioner "local-exec" {
+    interpreter = ["PowerShell", "-Command"]
+    command = "(Get-Content ${pathexpand("~/.kube/config")}) -replace 'server: https://.*:6443', 'server: https://${var.rke2_vip}:6443' | Set-Content ${pathexpand("~/.kube/config.yaml")}"
+  }
+  depends_on = [ null_resource.rke2_kubeconfig ]
+}

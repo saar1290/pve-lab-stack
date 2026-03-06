@@ -5,7 +5,8 @@ resource "null_resource" "gateway_api_crds" {
   }
 
   depends_on = [
-    kind_cluster.default
+    null_resource.rke2_kubeconfig,
+    null_resource.kubeconfig_update
   ]
 }
 
@@ -37,8 +38,7 @@ spec:
 YAML
   depends_on = [
     null_resource.gateway_api_crds,
-    kind_cluster.default,
-    docker_container.cloud_provider_kind_start,
-    helm_release.cert_manager,
+    null_resource.rke2_kubeconfig,
+    null_resource.kubeconfig_update
   ]
 }
