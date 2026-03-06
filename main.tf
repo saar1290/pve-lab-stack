@@ -45,6 +45,7 @@ module "lab-stack" {
     "10.0.0.61",
     "10.0.0.62"
   ]
+  rke2_vip = "10.0.0.63"
   # cert_manager_version = "v1.19.2"
   # vault_version        = "0.32.0"
   vault_hostname = "vault.lab.local"

@@ -80,6 +80,15 @@ resource "proxmox_virtual_environment_vm" "rke2_node" {
   ]
 }
 
+# Sleep for a short time bfore creat cloud-init file resource to ensure the VM is fully created and ready for cloud-init provisioning, this is needed to avoid cloud-init provisioning failure due to the VM not being fully ready
+resource "null_resource" "rke2_node_provisioning_delay" {
+  count = length(var.rke2_node_names)
+  provisioner "local-exec" {
+    interpreter = ["PowerShell", "-Command"]
+    command = "Start-Sleep -Seconds 30"
+  }
+}
+
 # Cloud-init user data file for RKE2 node provisioning
 resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
   count        = length(var.rke2_node_names)
@@ -113,6 +122,66 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
       - gnupg
       - lsb-release
       - dos2unix
+    write_files:
+      - path: /etc/rancher/rke2/config.yaml
+        permissions: '0644'
+        content: |
+          ${count.index == 0 ? "cluster-init: true" : format("server: https://%s:9345", var.rke2_vip)}
+          token: ${random_password.rke2_token.result}
+          tls-san:
+            - ${var.rke2_vip}
+            - ${var.rke2_node_names[count.index]}.${var.domain}
+          write-kubeconfig-mode: "0644"
+      - path: /var/lib/rancher/rke2/agent/pod-manifests/kube-vip.yaml
+        permissions: '0644'
+        content: |
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: kube-vip
+            namespace: kube-system
+          spec:
+            containers:
+            - name: kube-vip
+              image: ghcr.io/kube-vip/kube-vip:v0.8.7
+              args:
+              - manager
+              env:
+              - name: vip_arp
+                value: "true"
+              - name: port
+                value: "6443"
+              - name: vip_interface
+                value: eth0
+              - name: vip_cidr
+                value: "32"
+              - name: cp_enable
+                value: "true"
+              - name: cp_namespace
+                value: kube-system
+              - name: vip_ddns
+                value: "false"
+              - name: svc_enable
+                value: "false"
+              - name: vip_address
+                value: ${var.rke2_vip}
+              securityContext:
+                capabilities:
+                  add:
+                  - NET_ADMIN
+                  - NET_RAW
+              volumeMounts:
+              - mountPath: /etc/kubernetes/admin.conf
+                name: kubeconfig
+            hostAliases:
+            - ip: "127.0.0.1"
+              hostnames:
+              - "kubernetes"
+            hostNetwork: true
+            volumes:
+            - hostPath:
+                path: /etc/rancher/rke2/rke2.yaml
+              name: kubeconfig
     runcmd:
       - systemctl enable qemu-guest-agent
       - systemctl start qemu-guest-agent
@@ -121,14 +190,17 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
       - apt-get update
       - apt-get install -y kubectl
       - curl -sfL https://get.rke2.io | sh -
-      # RKE2 service is installed but NOT started here. 
-      # HA Clusters must be bootstrapped sequentially (Node 1 first, then Node 2 & 3 join it).
+      - systemctl enable rke2-server
+      - systemctl start rke2-server
     EOF
 
     file_name = "rke2-node-${count.index + 1}-cloud-init.yaml"
   }
 
-  depends_on = [proxmox_virtual_environment_download_file.ubuntu_qcow2_img]
+  depends_on = [
+    null_resource.rke2_node_provisioning_delay,
+    proxmox_virtual_environment_download_file.ubuntu_qcow2_img
+  ]
 }
 
 # Generate SSH key pair for RKE2 node access
@@ -142,3 +214,9 @@ resource "local_file" "rke2_node_ssh_key" {
   content  = tls_private_key.rke2_node_ssh_key.private_key_pem
   filename = "${local.ssh_keys_dir}/rke2_node_ssh_key.pem"
 }
+
+# Generate cluster join token for RKE2 nodes
+resource "random_password" "rke2_token" {
+  length  = 32
+  special = false
+}    
