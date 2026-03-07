@@ -1,0 +1,25 @@
+[global]
+keyboard = "en-us"
+country = ""
+fqdn = ""
+mailto = ""
+timezone = ""
+root_password = ""
+root-ssh-keys = [
+    "ssh-ed25519 AAAA..."
+]
+
+[network]
+source = "from-answer"
+cidr = ""
+gateway = ""
+dns = ""
+filter.ID_NET_DRIVER = "hv_netvsc"
+
+[disk-setup]
+filesystem = "xfs"
+disk-list = ["sda"]
+
+[first-boot]
+source = "from-iso"
+ordering = "before-network"

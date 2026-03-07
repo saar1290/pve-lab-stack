@@ -64,7 +64,7 @@ resource "proxmox_virtual_environment_vm" "harbor_vm" {
       }
     }
 
-    datastore_id      = var.cloud_init_datastore
+    datastore_id      = var.vm_datastore
     user_data_file_id = proxmox_virtual_environment_file.harbor_vm_cloud_init_userdata.id
   }
 }
@@ -72,7 +72,7 @@ resource "proxmox_virtual_environment_vm" "harbor_vm" {
 # Cloud-init user data for Harbor VM provisioning
 resource "proxmox_virtual_environment_file" "harbor_vm_cloud_init_userdata" {
   content_type = "snippets"
-  datastore_id = var.image_datastore
+  datastore_id = var.cloud_init_datastore
   node_name    = var.pve_nodes[2] # specify the node for file download, can be changed to other nodes in the cluster if needed
 
   source_raw {

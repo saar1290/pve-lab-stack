@@ -11,7 +11,7 @@ module "lab-stack" {
   province             = "Haifa"
   locality             = "Israel"
   image_datastore      = "shared-fs"
-  cloud_init_datastore = "k8s-vm-disks"
+  cloud_init_datastore = "shared-fs"
   vm_datastore         = "k8s-vm-disks"
   ubuntu_img_url       = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
   default_gateway      = "10.0.0.138"
@@ -44,7 +44,7 @@ module "lab-stack" {
     "10.0.0.61",
     "10.0.0.62"
   ]
-  kube_vip_version = "v1.1.0-rc.0"
+  kube_vip_version = "v1.0.4"
   rke2_vip         = "10.0.0.63"
   ingress_ip       = "10.0.0.200"
   cert_manager_version = "v1.19.2"

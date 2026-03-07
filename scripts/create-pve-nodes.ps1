@@ -1,12 +1,13 @@
 # --- VM Configuration ---
 $vmPath = "D:\VMs\proxmox" # Update with the actual path where you want to store your VMs
 $vmCephPath = "E:\proxmox-ceph" # Update with the actual path for Ceph storage
-$isoPath = "D:\VMs\proxmox-ve_9.1-1.iso" # Update with the actual path to your Proxmox ISO
+$oemImagePath = "D:\VMs\proxmox-ve_9.1-1.iso" # Update with the actual path where you have the Proxmox VE ISO
+$aisImageDir = Join-Path $PSScriptRoot "..\pve-ais-image" # Dir containing per-node AIS ISOs (pve-node<N>_<version>.iso)
 $switchName = "Proxmox"
 $vmMemory = 16GB
+$vmProcessorCount = 16
 $vmOSDiskSize = 250GB
 $vmCephDiskSize = 310GB
-$vmProcessorCount = 16
 
 # --- Check for Hyper-V Module ---
 if (-not (Get-Module -ListAvailable -Name Hyper-V)) {
@@ -25,7 +26,20 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 1..3 | ForEach-Object {
     $nodeNumber = $_
     $vmName = "pve-node$nodeNumber"
-    
+
+    # Resolve AIS ISO for this node (pve-node<N>_<version>.iso), fall back to OEM ISO
+    $aisIso = Get-ChildItem -Path $aisImageDir -Filter "${vmName}_*.iso" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    if ($aisIso) {
+        Write-Host "Found AIS ISO for ${vmName}: $($aisIso.Name)" -ForegroundColor Gray
+        $isoPath = $aisIso.FullName
+    } elseif (Test-Path $oemImagePath) {
+        Write-Warning "No AIS ISO found for '$vmName'. Falling back to OEM ISO: $oemImagePath"
+        $isoPath = $oemImagePath
+    } else {
+        Write-Warning "No AIS ISO found for '$vmName' and OEM ISO not found at '$oemImagePath'. Skipping ISO attachment."
+        $isoPath = $null
+    }
+
     Write-Host "--------------------------------------------------" -ForegroundColor Cyan
     Write-Host "--- Processing VM: $vmName" -ForegroundColor Cyan
     Write-Host "--------------------------------------------------" -ForegroundColor Cyan
@@ -90,23 +104,27 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     }
 
     $vmFirmware = Get-VMFirmware -VMName $vmName
-    if ($vmFirmware.EnableSecureBoot) {
+    if ($vmFirmware.SecureBoot -eq "On") {
         Write-Host "Disabling Secure Boot..." -ForegroundColor Gray
         Set-VMFirmware -VMName $vmName -EnableSecureBoot Off
     } else {
         Write-Host "Secure Boot is already disabled. Skipping." -ForegroundColor Yellow
     }
 
-    # 4. Attach the Proxmox ISO to the SCSI controller
+    # 4. Attach the AIS ISO to the SCSI controller
     $dvdDrive = Get-VMDvdDrive -VMName $vmName -ErrorAction SilentlyContinue
-    if ($dvdDrive.Path -ne $isoPath) {
-        Write-Host "Attaching Proxmox ISO..." -ForegroundColor Gray
-        if ($dvdDrive) {
-            Remove-VMDvdDrive -VMDvdDrive $dvdDrive
+    if ($isoPath) {
+        if ($dvdDrive.Path -ne $isoPath) {
+            Write-Host "Attaching AIS ISO: $(Split-Path $isoPath -Leaf)..." -ForegroundColor Gray
+            if ($dvdDrive) {
+                Remove-VMDvdDrive -VMDvdDrive $dvdDrive
+            }
+            Add-VMDvdDrive -VMName $vmName -Path $isoPath
+        } else {
+            Write-Host "AIS ISO is already attached. Skipping." -ForegroundColor Yellow
         }
-        Add-VMDvdDrive -VMName $vmName -Path $isoPath -ControllerNumber 0 -ControllerLocation 1
     } else {
-        Write-Host "Proxmox ISO is already attached. Skipping." -ForegroundColor Yellow
+        Write-Host "Skipping ISO attachment (no AIS ISO found for $vmName)." -ForegroundColor Yellow
     }
 
     # Set DVD as first boot device

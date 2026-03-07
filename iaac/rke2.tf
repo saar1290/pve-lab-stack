@@ -65,7 +65,7 @@ resource "proxmox_virtual_environment_vm" "rke2_node" {
       }
     }
 
-    datastore_id      = var.cloud_init_datastore
+    datastore_id      = var.vm_datastore
     user_data_file_id = proxmox_virtual_environment_file.rke2_node_cloud_init_userdata[count.index].id
   }
 
@@ -80,20 +80,11 @@ resource "proxmox_virtual_environment_vm" "rke2_node" {
   ]
 }
 
-# Sleep for a short time bfore creat cloud-init file resource to ensure the VM is fully created and ready for cloud-init provisioning, this is needed to avoid cloud-init provisioning failure due to the VM not being fully ready
-resource "null_resource" "rke2_node_provisioning_delay" {
-  count = length(var.rke2_node_names)
-  provisioner "local-exec" {
-    interpreter = ["PowerShell", "-Command"]
-    command     = "Start-Sleep -Seconds 30"
-  }
-}
-
 # Cloud-init user data file for RKE2 node provisioning
 resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
   count        = length(var.rke2_node_names)
   content_type = "snippets"
-  datastore_id = var.image_datastore
+  datastore_id = var.cloud_init_datastore
   node_name    = var.pve_nodes[count.index] # specify the node for file download, can be changed to other nodes in the cluster if needed
 
   source_raw {
@@ -173,12 +164,6 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
                 value: "true"
               - name: vip_subnet
                 value: "24"
-              - name: lb_enable
-                value: "true"
-              - name: lb_port
-                value: "6443"
-              - name: lb_fwdmethod
-                value: "masquerade"
               securityContext:
                 capabilities:
                   add:
@@ -196,6 +181,33 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
             - hostPath:
                 path: /etc/rancher/rke2/rke2.yaml
               name: kubeconfig
+      - path: /etc/kube-vip-rbac.yaml
+        permissions: '0644'
+        content: |
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: system:kube-vip-role
+          rules:
+            - apiGroups: ["coordination.k8s.io"]
+              resources: ["leases"]
+              verbs: ["get", "create", "update", "list", "watch"]
+            - apiGroups: [""]
+              resources: ["services", "services/status", "nodes", "endpoints"]
+              verbs: ["get", "list", "watch", "update", "patch"]
+          ---
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: system:kube-vip-binding
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: system:kube-vip-role
+          subjects:
+            - kind: ServiceAccount
+              name: default
+              namespace: kube-system
     runcmd:
       - systemctl enable qemu-guest-agent
       - systemctl start qemu-guest-agent
@@ -206,13 +218,17 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
       - curl -sfL https://get.rke2.io | sh -
       - systemctl enable rke2-server
       - systemctl start rke2-server
+      - |
+        if [ "${count.index}" = "0" ]; then
+          until /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get nodes 2>/dev/null; do sleep 5; done
+          /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml apply -f /etc/kube-vip-rbac.yaml
+        fi
     EOF
 
     file_name = "rke2-node-${count.index + 1}-cloud-init.yaml"
   }
 
   depends_on = [
-    null_resource.rke2_node_provisioning_delay,
     proxmox_virtual_environment_download_file.ubuntu_qcow2_img
   ]
 }
@@ -239,7 +255,7 @@ resource "random_password" "rke2_token" {
 resource "null_resource" "rke2_kubeconfig" {
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
-    command = "sleep 30; scp -o StrictHostKeyChecking=no -i ${local.ssh_keys_dir}/rke2_node_ssh_key.pem rke2@${var.rke2_node_ips[0]}:/etc/rancher/rke2/rke2.yaml ${pathexpand("~/.kube/config")}"
+    command = "sleep 120; scp -o StrictHostKeyChecking=no -i ${local.ssh_keys_dir}/rke2_node_ssh_key.pem rke2@${var.rke2_node_ips[0]}:/etc/rancher/rke2/rke2.yaml ${pathexpand("~/.kube/config")}"
   }
   depends_on = [ proxmox_virtual_environment_vm.rke2_node ]
 }

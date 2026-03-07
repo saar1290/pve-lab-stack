@@ -4,6 +4,35 @@ This guide details how to deploy a high-availability RKE2 Kubernetes cluster and
 
 ---
 
+## 📋 Prerequisites: Local Workstation Tools
+
+Before starting, set up your local Windows workstation with the required CLI tools and permanent PowerShell aliases by running the script below **once** from an elevated PowerShell session.
+
+```powershell
+# Run from an elevated (Administrator) PowerShell session
+.\setup-kubectl-tools.ps1
+```
+
+The script (`setup-kubectl-tools.ps1` at the root of this repo) will:
+
+| Action | Detail |
+| :--- | :--- |
+| Install / upgrade **kubectl** | via Chocolatey |
+| Install / upgrade **kubens** | via Chocolatey |
+| Install / upgrade **kubectx** | via Chocolatey |
+| Add **kubectl shell completion** | appended to `$PROFILE` once |
+| Set permanent alias `k`  | → `kubectl` |
+| Set permanent alias `kn` | → `kubens` |
+| Set permanent alias `kx` | → `kubectx` |
+
+After the script finishes, reload your profile or open a new terminal:
+
+```powershell
+. $PROFILE
+```
+
+---
+
 ## ☸️ Phase 1: VM Blueprint
 Create the following VMs in your Proxmox cluster. The disks for these VMs should be on the `k8s-vm-disks` shared storage.
 

@@ -6,3 +6,12 @@ terraform*
 # Ignore SSL certificates and keys
 ssl/*
 ssh/*
+
+# Ignore iso files
+*.iso
+
+# Ignore auto-installer configuration files and final toml files
+auto-installer-mode.toml
+pve-node1.toml
+pve-node2.toml
+pve-node3.toml

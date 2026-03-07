@@ -26,21 +26,9 @@ For the Proxmox nodes to be accessible on your local network, you need to create
 New-VMSwitch -Name "ExternalSwitch" -NetAdapterName "YOUR_ADAPTER_NAME" -AllowManagementOS $true
 ```
 
-### 3. Create Proxmox Node VMs via PowerShell
-This script will create three identical VMs, attach the Proxmox ISO, and enable the necessary virtualization features.
+### 3. VM Hardware Specifications
 
-**Before running:**
-*   Ensure you have downloaded the Proxmox VE ISO.
-*   Open the `scripts/create-pve-nodes.ps1` file.
-*   Update the `$vmPath`, `$vmCephPath`, `$isoPath`, and `$switchName` variables at the top of the script to match your environment.
-
-**Run the script:**
-Open PowerShell as an Administrator and execute the script:
-```powershell
-.\scripts\create-pve-nodes.ps1
-```
-
-### 4. VM Hardware Specifications
+> **Note:** The VMs are created by running `scripts/create-pve-nodes.ps1` in Phase 2, after you choose your installation method. The script attaches the correct ISO automatically depending on whether you chose AIS or the manual installer.
 The script creates VMs with the following recommended settings:
 
 | Component | Setting | Reason |
@@ -55,15 +43,122 @@ The script creates VMs with the following recommended settings:
 
 ---
 
-## 💿 Phase 2: Proxmox VE 9.1.1 Installation
-Boot the VM from the `proxmox-ve_9.1-1.iso`.
-**Network Config:**
-*   **Hostname:** `pve-node1.lab.local`
-*   **IP Address:** `10.0.0.100`
-*   **Gateway:** `10.0.0.138`
-*   **DNS Server:** `10.0.0.138`
+## � Phase 1.5: Generate SSH Key (Prerequisite for AIS)
 
-Complete installation and access the Web UI at: `https://10.0.0.100:8006`
+Before generating the AIS ISOs, you need an SSH public key. The AIS answer files (`pve-ais/pve-node<N>.toml`) embed the public key under `root-ssh-keys` so that passwordless root access works from first boot — no manual key-copy step required after install.
+
+**If you already have a key at `~/.ssh/id_ed25519.pub` (or `id_rsa.pub`), skip to the next step.**
+
+### Windows (PowerShell)
+
+```powershell copy
+ssh-keygen -t ed25519 -C "your@email.com"
+# Accept the default path. Optionally add a passphrase.
+
+# Print the public key — you'll paste this into the .toml files
+Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub"
+```
+
+### macOS & Linux
+
+```bash copy
+ssh-keygen -t ed25519 -C "your@email.com"
+# Accept the default path. Optionally add a passphrase.
+
+# Print the public key
+cat ~/.ssh/id_ed25519.pub
+```
+
+### Update the answer files
+
+Open each `pve-ais/pve-node<N>.toml` and replace (or add) the value under `root-ssh-keys` with your public key:
+
+```toml
+root-ssh-keys = [
+    "ssh-ed25519 AAAA... your@email.com"
+]
+```
+
+> The key is already present in the provided answer files with an example value. Replace it with your own before running `generate-ais-image.sh`.
+
+---
+
+## �💿 Phase 2: Proxmox VE Installation
+
+There are two ways to install Proxmox VE on the nodes. **Option A (AIS)** is the recommended automated path — it uses a pre-generated answer-file ISO that installs without any user interaction. **Option B** covers the standard graphical installer if you prefer a manual setup.
+
+---
+
+### Option A: Automated Install (AIS) — Recommended
+
+The Proxmox Auto Install Assistant (`proxmox-auto-install-assistant`) injects an answer file into the OEM ISO so the installer runs fully unattended. The per-node answer files live in `pve-ais/` and the generation script in `scripts/generate-ais-image.sh`.
+
+#### Step 1 — Generate the AIS ISOs (run once from WSL or Linux)
+
+```bash
+# From the pve-lab-stack/ directory
+bash scripts/generate-ais-image.sh
+```
+
+The script will:
+1. Install `proxmox-auto-install-assistant` from the Proxmox apt repo (if not already present).
+2. Download the OEM ISO to `pve-ais-image/` (if not already present).
+3. Produce one ISO per node: `pve-ais-image/pve-node1_<version>.iso`, `pve-node2_…`, `pve-node3_…`.
+
+#### Step 2 — Create the Hyper-V VMs
+
+Now run the PowerShell script. It will create each VM and automatically attach the per-node AIS ISO from `pve-ais-image/`. If no AIS ISO is found for a node it falls back to the OEM ISO.
+
+Open PowerShell as an **Administrator** from the `pve-lab-stack/` directory:
+```powershell
+.\scripts\create-pve-nodes.ps1
+```
+
+> Before running, verify the path variables at the top of the script (`$vmPath`, `$vmCephPath`, `$aisImageDir`, `$switchName`) match your environment.
+
+#### Step 3 — Boot and wait
+
+Start each VM. The installer runs silently with the settings from the answer file:
+
+| Node | FQDN | IP |
+|:---|:---|:---|
+| pve-node1 | `pve-node1.lab.local` | `10.0.0.100` |
+| pve-node2 | `pve-node2.lab.local` | `10.0.0.101` |
+| pve-node3 | `pve-node3.lab.local` | `10.0.0.102` |
+
+The node will reboot automatically when done. Access the Web UI at `https://10.0.0.10<N>:8006`.
+
+> **Customising the answer files:** Edit `pve-ais/pve-node<N>.toml` before running the generation script. Re-run the script after any change to rebuild the ISOs.
+
+---
+
+### Option B: Manual Graphical Install
+
+#### Step 1 — Create the Hyper-V VMs
+
+Open PowerShell as an **Administrator** from the `pve-lab-stack/` directory:
+```powershell
+.\scripts\create-pve-nodes.ps1
+```
+
+Because no AIS ISOs exist yet, the script will fall back to the OEM ISO (`$oemImagePath`) for all three nodes.
+
+> Before running, verify the path variables at the top of the script (`$vmPath`, `$vmCephPath`, `$oemImagePath`, `$switchName`) match your environment.
+
+#### Step 2 — Run the graphical installer
+
+Boot each VM from the attached OEM ISO and follow the on-screen wizard.
+
+**Network config to enter for each node:**
+
+| Field | pve-node1 | pve-node2 | pve-node3 |
+|:---|:---|:---|:---|
+| **Hostname** | `pve-node1.lab.local` | `pve-node2.lab.local` | `pve-node3.lab.local` |
+| **IP Address** | `10.0.0.100/24` | `10.0.0.101/24` | `10.0.0.102/24` |
+| **Gateway** | `10.0.0.138` | `10.0.0.138` | `10.0.0.138` |
+| **DNS** | `10.0.0.138` | `10.0.0.138` | `10.0.0.138` |
+
+Complete the wizard and reboot. Access the Web UI at `https://10.0.0.10<N>:8006`.
 
 ---
 
@@ -90,9 +185,12 @@ echo "10.0.0.102 pve-node3" | sudo tee -a /etc/hosts
 ---
 
 ## 📸 Phase 2.2: Configure Host SSH Access
-To manage your Proxmox nodes from your main computer, set up SSH key authentication for passwordless login.
 
-### For Windows Hosts
+> **AIS users:** Your SSH public key was already embedded in the answer files during Phase 1.5, so root access works from first boot. Skip straight to [Verify Access](#verify-access) to confirm, then continue.
+>
+> **Manual install users:** Follow the steps below to copy your public key to each node after installation.
+
+### For Windows Hosts (Manual install only)
 Open PowerShell on your Windows machine.
 
 **1. Generate SSH Key:**
@@ -110,18 +208,8 @@ ssh root@pve-node1 "mkdir -p ~/.ssh && echo `"$key`" >> ~/.ssh/authorized_keys &
 ```
 *Repeat this for `pve-node2.lab.local` and `pve-node3.lab.local` once they are created.*
 
-### For macOS & Linux Hosts
-Open a terminal on your local machine.
-
-**1. Generate SSH Key:**
-If you don't have one, generate a new key.
-```bash copy
-ssh-keygen -t rsa -b 4096
-```
-Accept the default file location and optionally add a passphrase.
-
-**2. Copy Public Key using `ssh-copy-id`:**
-This is the easiest method. You will be prompted for the root password for each node.
+### For macOS & Linux Hosts (Manual install only)
+Open a terminal on your local machine. You will be prompted for the root password for each node.
 ```bash copy
 ssh-copy-id root@pve-node1
 ssh-copy-id root@pve-node2
@@ -136,8 +224,11 @@ ssh root@pve-node<#>
 
 ---
 
-## ⚙️ Phase 2.3: System & Repository Configuration
-After installation, it's crucial to switch from the enterprise repositories to the non-subscription ones to avoid errors and keep your system up-to-date.
+## ⚙️ Phase 2.3: System & Repository Configuration *(Manual install only)*
+
+> **AIS users:** The first-boot script embedded in your AIS ISO already handles repository configuration automatically. Skip this phase.
+
+After a manual installation, switch from the enterprise repositories to the non-subscription ones to avoid errors and keep your system up-to-date.
 
 ### Run Repository Setup Script
 Instead of running commands one-by-one, use the provided script to handle the repository changes. Run these steps on each Proxmox node.
@@ -161,26 +252,6 @@ chmod +x /root/setup-apt-sources.sh
 ## 🛠️ Phase 2.4: Cluster Formation & Optimization
 *   **Create Cluster:** Node 1 UI > `Datacenter` > `Cluster` > `Create Cluster` (Name: `PROX-LAB`).
 *   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste Info.
-
-### (Optional) Maximize Network Speed (Jumbo Frames / MTU 9000)
-If you have a 5Gbps or 10Gbps network end-to-end, enabling Jumbo Frames will massively improve throughput and reduce CPU overhead. **This strictly requires that your physical network switch and cables support Jumbo Frames.**
-
-**1. Windows Host Setup (Physical NIC & Hyper-V vSwitch):**
-1. Right-click your physical Network Adapter in Windows (`ncpa.cpl`) > **Properties** > **Configure** > **Advanced**.
-2. Find **Jumbo Packet** (or Jumbo Frame) and set the value to **9014 Bytes** (or 9000). Click OK. *(Your connection will briefly drop).*
-3. Open an Elevated PowerShell (Run as Administrator) and apply it to the Hyper-V virtual switch:
-   ```powershell
-   Set-NetIPInterface -InterfaceAlias "vEthernet (Proxmox)" -AddressFamily IPv4 -NlMtuBytes 9000
-   ```
-
-**2. Proxmox Node Setup:**
-For **each** Proxmox Node in your cluster:
-1. Open the Proxmox Web UI, select the node, and go to **Network**.
-2. Double-click the physical interface (e.g., `eth0` or `enp0s18`), change **MTU** to `9000`, and click OK.
-3. Double-click the bridge `vmbr0`, change **MTU** to `9000`, and click OK.
-4. Click **Apply Configuration** at the top.
-
-*You can verify this is working from your Windows side by pinging a Proxmox node with an unfragmented 8972-byte packet: `ping 10.0.0.100 -f -l 8972`*
 
 ---
 
@@ -285,17 +356,121 @@ From the Proxmox UI on **one node**:
 3.  Your Ceph status should eventually show `HEALTH_OK`.
 
 ### 3. Create OSDs (Object Storage Daemons)
-The Proxmox GUI is designed to take a whole, empty disk and automatically partition and manage it as an OSD. The following steps reflect this simplified, standard workflow.
+The Proxmox GUI is designed to take a whole, empty disk and automatically partition and manage it as an OSD.
 
+> **💡 Disk Layout in This Lab**
+>
+> Hyper-V presents all disks as SCSI regardless of the physical disk type. The actual disk assignment in this setup is:
+>
+> | Device | Physical type | Role |
+> |:---|:---|:---|
+> | `/dev/sda` | NVMe SSD (PVE OS disk) | WAL + DB (fast metadata) |
+> | `/dev/sdb` | QLC SSD (Samsung 860 QVO) | OSD data disk |
+>
+> The PVE OS disk (`/dev/sda`) is NVMe under the hood and is the fastest device available — ideal for hosting the WAL and DB. We carve out a small partition from its free space for this purpose.
+
+#### 3.1. Attach and Prepare the OSD Disk
 For each of the three Proxmox nodes:
 1.  **Attach a new disk** to the VM in your hypervisor (e.g., VMware Workstation). Set its type to **SCSI**. Do not partition or format it.
 2.  In the VM's BIOS/UEFI settings, ensure the **OS disk is the primary boot device**, not the new empty SCSI disk.
 3.  Power on the VM.
-4.  In the Proxmox Web UI, navigate to the `Node` -> `Disks` tab. You should see the new disk appear as an unused device (e.g., `/dev/sdb`).
-5.  Go to the `Node` -> `Ceph` -> `OSD` tab.
-6.  Click `Create: OSD`. The new, empty disk should now be available in the "Disk" dropdown menu.
-7.  Select the disk and click `Create`.
-8.  Repeat for all three nodes.
+4.  In the Proxmox Web UI, navigate to the `Node` -> `Disks` tab. The new disk appears as an unused device (`/dev/sdb`).
+
+#### 3.2. Set the I/O Scheduler *(Manual install only)*
+
+> **AIS users:** The first-boot script already configures the I/O scheduler and all OSD performance tuning automatically. Skip to [3.3](#33-create-the-osd-with-wal--db-on-the-nvme-pve-disk).
+
+Ceph performance on SSDs is heavily affected by the Linux I/O scheduler. The default `mq-deadline` adds unnecessary latency. Set it to `none` (no-op) on the OSD data disk on every node **before** creating OSDs.
+
+Run this on each Proxmox node shell:
+```bash
+# Apply immediately to the OSD data disk
+echo "none" > /sys/block/sdb/queue/scheduler
+
+# Verify
+cat /sys/block/sdb/queue/scheduler
+# Expected output: [none] mq-deadline
+
+# Make persistent across reboots via a udev rule (covers all non-rotational disks)
+echo 'ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"' \
+  > /etc/udev/rules.d/60-ssd-scheduler.rules
+udevadm control --reload-rules
+```
+
+#### 3.3. Create the OSD with WAL + DB on the NVMe (PVE) Disk
+**Do not use the GUI for this step** — the GUI does not expose WAL/DB device options. Use `pveceph` from the shell so WAL and DB are placed on `/dev/sda` (the NVMe PVE disk) for maximum performance.
+
+> **💡 WAL and DB — What they are:**
+> BlueStore (Ceph's storage backend) splits OSD metadata into two latency-sensitive components:
+> - **WAL (Write-Ahead Log):** A crash-consistency journal for small random writes. Needs very low latency, very small capacity (~1 GiB is enough).
+> - **DB (RocksDB metadata store):** Stores all object placement, checksums, and allocation maps. Every read and write touches it first. Ideal size is ~4% of OSD capacity (e.g., ~30–40 GiB for a 1 TB OSD).
+>
+> On QLC SSDs (e.g., Samsung 860/870 QVO), co-locating WAL+DB with the data causes severe contention because the constant tiny random writes of WAL/DB compete with data I/O on the same slow QLC cells.
+
+Run on each Proxmox node shell:
+```bash
+# /dev/sdb  = OSD data disk (QLC SSD, Samsung 860 QVO)
+# /dev/sda  = WAL+DB device (NVMe PVE OS disk — presented as SCSI by Hyper-V)
+pveceph osd create /dev/sdb \
+  --db-dev /dev/sda \
+  --db-dev-size 30 \
+  --wal-dev /dev/sda \
+  --wal-dev-size 1
+```
+
+> ⚠️ `pveceph` will create partitions on `/dev/sda` in the free space after the OS partition. It will **not** touch the existing PVE OS partitions. Verify free space first with `lsblk -f /dev/sda`.
+
+After creating all three OSDs, set the correct **device class** so Ceph knows the OSD data disks are `ssd` (not `hdd`). Ceph auto-detects this for NVMe but may misclassify SCSI-presented SSDs:
+
+```bash
+# Run once from any node after all OSDs are up
+# List OSDs and their current class
+ceph osd tree
+
+# If class shows 'hdd' instead of 'ssd', fix it:
+ceph osd crush rm-device-class osd.<id>
+ceph osd crush set-device-class ssd osd.<id>
+
+# Verify
+ceph osd tree
+# The 'CLASS' column should show 'ssd' for all OSD disks
+```
+
+Repeat for all three nodes.
+
+#### 3.5. Tune BlueStore Cache
+Increase the RAM BlueStore allocates for its metadata cache. The default is too low for SSDs. Run on each node **after** OSDs are created:
+
+```bash
+ceph config set osd bluestore_cache_size_ssd 3221225472   # 3 GiB per OSD
+ceph config set osd bluestore_cache_meta_ratio 0.4
+ceph config set osd bluestore_cache_kv_ratio 0.4
+
+# Restart OSDs to apply (one at a time to avoid data unavailability)
+systemctl restart ceph-osd@<osd-id>
+```
+
+To find your OSD IDs:
+```bash
+ceph osd ls
+```
+
+#### 3.6. Verify OSD Performance
+After creating OSDs, check commit latency. Values above 50ms indicate a storage performance problem:
+```bash
+ceph osd perf
+# Look at the 'commit_latency_ms' column — should be < 20ms ideally
+```
+
+You can also run a quick raw disk benchmark directly on the OSD data path:
+```bash
+# Replace /var/lib/ceph/osd/ceph-0 with your OSD mount path
+fio --rw=write --ioengine=sync --fdatasync=1 \
+    --directory=/var/lib/ceph/osd/ceph-0 \
+    --size=100m --bs=2300 --name=etcd-ceph-test
+# Results > 10ms mean Ceph and etcd WILL experience latency issues
+# Results < 2ms are ideal
+```
 
 ### 4. Create Ceph Pool
 
