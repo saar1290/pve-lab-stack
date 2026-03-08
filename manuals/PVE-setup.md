@@ -128,37 +128,29 @@ Start each VM. The installer runs silently with the settings from the answer fil
 
 The node will reboot automatically when done. Access the Web UI at `https://10.0.0.10<N>:8006`.
 
-> **Customising the answer files:** Edit `pve-ais/pve-node<N>.toml` before running the generation script. Re-run the script after any change to rebuild the ISOs.
+#### Monitor the first-boot script
+
+After the node reboots and is reachable via SSH, you can follow the first-boot script progress in real time:
+
+```bash
+ssh root@pve-node<N> "tail -f /var/log/ais-first-boot.log"
+```
+
+The log captures the full output of the script — repository setup, I/O scheduler tuning, and WAL/DB partition creation. When you see:
+
+```
+=== AIS first-boot script complete: ...
+```
+
+the first-boot phase is done. If the file doesn't exist after SSH access, the script did not run — regenerate the ISO and reinstall (see note below).
+
+> **Customising the answer files:** Edit `pve-ais/pve-node<N>.toml` before running the generation script. Re-run the script after any change to rebuild the ISOs — changes to `ais-first-on-boot.sh` also require a regeneration since the script is baked into the ISO at generation time.
 
 ---
 
 ### Option B: Manual Graphical Install
 
-#### Step 1 — Create the Hyper-V VMs
-
-Open PowerShell as an **Administrator** from the `pve-lab-stack/` directory:
-```powershell
-.\scripts\create-pve-nodes.ps1
-```
-
-Because no AIS ISOs exist yet, the script will fall back to the OEM ISO (`$oemImagePath`) for all three nodes.
-
-> Before running, verify the path variables at the top of the script (`$vmPath`, `$vmCephPath`, `$oemImagePath`, `$switchName`) match your environment.
-
-#### Step 2 — Run the graphical installer
-
-Boot each VM from the attached OEM ISO and follow the on-screen wizard.
-
-**Network config to enter for each node:**
-
-| Field | pve-node1 | pve-node2 | pve-node3 |
-|:---|:---|:---|:---|
-| **Hostname** | `pve-node1.lab.local` | `pve-node2.lab.local` | `pve-node3.lab.local` |
-| **IP Address** | `10.0.0.100/24` | `10.0.0.101/24` | `10.0.0.102/24` |
-| **Gateway** | `10.0.0.138` | `10.0.0.138` | `10.0.0.138` |
-| **DNS** | `10.0.0.138` | `10.0.0.138` | `10.0.0.138` |
-
-Complete the wizard and reboot. Access the Web UI at `https://10.0.0.10<N>:8006`.
+> See the **[Manual Install Supplement](./PVE-manual-install.md)** for full step-by-step instructions — VM creation, graphical installer wizard, SSH key setup, and repository configuration.
 
 ---
 
@@ -186,35 +178,9 @@ echo "10.0.0.102 pve-node3" | sudo tee -a /etc/hosts
 
 ## 📸 Phase 2.2: Configure Host SSH Access
 
-> **AIS users:** Your SSH public key was already embedded in the answer files during Phase 1.5, so root access works from first boot. Skip straight to [Verify Access](#verify-access) to confirm, then continue.
+> **AIS users:** Your SSH public key was embedded in the answer files during Phase 1.5 — root access works from first boot. Skip straight to [Verify Access](#verify-access) to confirm.
 >
-> **Manual install users:** Follow the steps below to copy your public key to each node after installation.
-
-### For Windows Hosts (Manual install only)
-Open PowerShell on your Windows machine.
-
-**1. Generate SSH Key:**
-If you don't already have one, generate a new SSH key.
-```powershell copy
-ssh-keygen -t rsa -b 4096
-```
-Accept the default file location and optionally add a passphrase.
-
-**2. Copy Public Key to Proxmox Node:**
-This command appends your public key to the `authorized_keys` file on the Proxmox node. You will be prompted for the node's root password.
-```powershell copy
-$key = Get-Content "$env:USERPROFILE\.ssh\id_rsa.pub"
-ssh root@pve-node1 "mkdir -p ~/.ssh && echo `"$key`" >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"
-```
-*Repeat this for `pve-node2.lab.local` and `pve-node3.lab.local` once they are created.*
-
-### For macOS & Linux Hosts (Manual install only)
-Open a terminal on your local machine. You will be prompted for the root password for each node.
-```bash copy
-ssh-copy-id root@pve-node1
-ssh-copy-id root@pve-node2
-ssh-copy-id root@pve-node3
-```
+> **Manual install users:** See [Manual Install Supplement → Step 3](./PVE-manual-install.md#step-3--configure-ssh-access) for key-copy steps.
 
 ### Verify Access
 You should now be able to SSH into the Proxmox node from your host machine without a password.
@@ -226,26 +192,9 @@ ssh root@pve-node<#>
 
 ## ⚙️ Phase 2.3: System & Repository Configuration *(Manual install only)*
 
-> **AIS users:** The first-boot script embedded in your AIS ISO already handles repository configuration automatically. Skip this phase.
-
-After a manual installation, switch from the enterprise repositories to the non-subscription ones to avoid errors and keep your system up-to-date.
-
-### Run Repository Setup Script
-Instead of running commands one-by-one, use the provided script to handle the repository changes. Run these steps on each Proxmox node.
-
-**1. Copy the Script to the Node**
-From your host machine, copy the `setup-apt-sources.sh` script to the Proxmox node using `scp` (replace `pve-node<#>` with node name):
-```bash
-scp scripts/setup-apt-sources.sh root@pve-node<#>:/root/
-```
-
-**2. Connect to the Node and Run the Script**
-SSH into the node, make the script executable, and run it:
-```bash
-ssh root@pve-node<#>
-chmod +x /root/setup-apt-sources.sh
-/root/setup-apt-sources.sh
-```
+> **AIS users:** The first-boot script already handles repository configuration automatically. Skip this phase.
+>
+> **Manual install users:** See [Manual Install Supplement → Step 4](./PVE-manual-install.md#step-4--system--repository-configuration).
 
 ---
 
@@ -345,10 +294,28 @@ Terraform will automatically pick up the token from the environment variable.
 Ceph provides a resilient, distributed storage backend directly within Proxmox, ideal for live migrations and high availability.
 
 ### 1. Install Ceph
-From the Proxmox UI on **one node**:
-1.  Go to `Datacenter` -> `Ceph`.
-2.  Click `Install Ceph`. Choose the `Squid` version.
-3.  Wait for the installation to complete across all nodes.
+
+> ⚠️ **Important:** The `Datacenter -> Ceph` wizard only installs Ceph on the node you are currently logged into. You must repeat the install step individually on each node.
+
+**On each node (pve-node1, pve-node2, pve-node3):**
+1.  In the left tree, select the **node** (not Datacenter).
+2.  Go to `Node` -> `Ceph`.
+3.  Click `Install Ceph`.
+4.  In the installation wizard:
+    - **Version:** Choose `Squid`.
+    - **Repository:** Select `No-Subscription` (not Enterprise).
+5.  Wait for the installation to complete, then repeat on the next node.
+
+#### Post-install Network Configuration (first node only)
+
+After Ceph is installed on **pve-node1**, the wizard continues to network configuration. Fill in the following:
+
+| Field | Value |
+|:---|:---|
+| **Public Network (CIDR)** | Select `10.0.0.0/24` from the dropdown (this is the pve-node1 NIC CIDR) |
+| **Cluster Network (CIDR)** | Select the same `10.0.0.0/24` from the dropdown (or a dedicated cluster network if you have one) |
+
+> This step auto-populates the `public network` and `cluster network` settings in `/etc/ceph/ceph.conf` across all clustered nodes, so you don't have to configure it manually on each one.
 
 ### 2. Create Monitors and Managers
 1.  In the `Ceph` tab for each node, create a `Monitor`.
@@ -378,47 +345,38 @@ For each of the three Proxmox nodes:
 
 #### 3.2. Set the I/O Scheduler *(Manual install only)*
 
-> **AIS users:** The first-boot script already configures the I/O scheduler and all OSD performance tuning automatically. Skip to [3.3](#33-create-the-osd-with-wal--db-on-the-nvme-pve-disk).
-
-Ceph performance on SSDs is heavily affected by the Linux I/O scheduler. The default `mq-deadline` adds unnecessary latency. Set it to `none` (no-op) on the OSD data disk on every node **before** creating OSDs.
-
-Run this on each Proxmox node shell:
-```bash
-# Apply immediately to the OSD data disk
-echo "none" > /sys/block/sdb/queue/scheduler
-
-# Verify
-cat /sys/block/sdb/queue/scheduler
-# Expected output: [none] mq-deadline
-
-# Make persistent across reboots via a udev rule (covers all non-rotational disks)
-echo 'ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"' \
-  > /etc/udev/rules.d/60-ssd-scheduler.rules
-udevadm control --reload-rules
-```
-
-#### 3.3. Create the OSD with WAL + DB on the NVMe (PVE) Disk
-**Do not use the GUI for this step** — the GUI does not expose WAL/DB device options. Use `pveceph` from the shell so WAL and DB are placed on `/dev/sda` (the NVMe PVE disk) for maximum performance.
-
-> **💡 WAL and DB — What they are:**
-> BlueStore (Ceph's storage backend) splits OSD metadata into two latency-sensitive components:
-> - **WAL (Write-Ahead Log):** A crash-consistency journal for small random writes. Needs very low latency, very small capacity (~1 GiB is enough).
-> - **DB (RocksDB metadata store):** Stores all object placement, checksums, and allocation maps. Every read and write touches it first. Ideal size is ~4% of OSD capacity (e.g., ~30–40 GiB for a 1 TB OSD).
+> **AIS users:** The first-boot script already configured the I/O scheduler. Skip to [3.3](#33-create-the-osd-with-wal--db-on-the-dedicated-waldb-disk).
 >
-> On QLC SSDs (e.g., Samsung 860/870 QVO), co-locating WAL+DB with the data causes severe contention because the constant tiny random writes of WAL/DB compete with data I/O on the same slow QLC cells.
+> **Manual install users:** See [Manual Install Supplement → Step 5](./PVE-manual-install.md#step-5--io-scheduler-before-creating-ceph-osds), then return here for 3.3.
 
-Run on each Proxmox node shell:
-```bash
-# /dev/sdb  = OSD data disk (QLC SSD, Samsung 860 QVO)
-# /dev/sda  = WAL+DB device (NVMe PVE OS disk — presented as SCSI by Hyper-V)
-pveceph osd create /dev/sdb \
-  --db-dev /dev/sda \
-  --db-dev-size 30 \
-  --wal-dev /dev/sda \
-  --wal-dev-size 1
-```
+#### 3.3. Create the OSD with WAL + DB on the dedicated WAL/DB disk
 
-> ⚠️ `pveceph` will create partitions on `/dev/sda` in the free space after the OS partition. It will **not** touch the existing PVE OS partitions. Verify free space first with `lsblk -f /dev/sda`.
+The `create-pve-nodes.ps1` script already creates a dedicated **48 GiB WAL/DB disk** (`/dev/sdc`) on each VM alongside the OS disk (`/dev/sda`) and Ceph data disk (`/dev/sdb`). You just need to partition it before creating the OSD.
+
+**Step 1 — Create WAL and DB partitions on `/dev/sdc`**
+
+> **AIS users:** The first-boot script already created `/dev/sdc1` (WAL, 4 GiB) and `/dev/sdc2` (DB, 40 GiB). Skip straight to Step 2.
+>
+> **Manual install users:** See [Manual Install Supplement → Step 6](./PVE-manual-install.md#step-6--waldb-partitioning-before-creating-ceph-osds), then return here.
+
+**Step 2 — Create the OSD via the GUI**
+
+1. In the left tree, select the **node**.
+2. Go to `Node` → `Ceph` → `OSD` → click **Create OSD**.
+3. In the dialog:
+   - **OSD Disk:** select `/dev/sdb` (the QLC SSD data disk)
+   - **DB Disk:** select `/dev/sdc2` (the DB partition just created)
+   - **WAL Disk:** select `/dev/sdc1` (the WAL partition just created)
+4. Click **Create**.
+
+Repeat Steps 1 and 2 on each node.
+
+> **💡 Why separate WAL + DB disks?**
+> BlueStore splits OSD metadata into two latency-sensitive components:
+> - **WAL (Write-Ahead Log):** Crash-consistency journal for small random writes — needs very low latency, tiny capacity (~1 GiB).
+> - **DB (RocksDB metadata store):** Stores object placement, checksums, and allocation maps — every read and write touches it. Ideal size is ~4% of OSD capacity.
+>
+> On QLC SSDs (e.g., Samsung 860/870 QVO), co-locating WAL+DB with the data causes severe write contention. Placing them on `/dev/sda` (the faster NVMe OS disk) avoids this.
 
 After creating all three OSDs, set the correct **device class** so Ceph knows the OSD data disks are `ssd` (not `hdd`). Ceph auto-detects this for NVMe but may misclassify SCSI-presented SSDs:
 
@@ -464,13 +422,29 @@ ceph osd perf
 
 You can also run a quick raw disk benchmark directly on the OSD data path:
 ```bash
+# Install fio if not present
+apt-get install -y fio
+
 # Replace /var/lib/ceph/osd/ceph-0 with your OSD mount path
 fio --rw=write --ioengine=sync --fdatasync=1 \
     --directory=/var/lib/ceph/osd/ceph-0 \
     --size=100m --bs=2300 --name=etcd-ceph-test
-# Results > 10ms mean Ceph and etcd WILL experience latency issues
-# Results < 2ms are ideal
 ```
+
+> **Reading the output — where to look:**
+>
+> Ignore the `write: IOPS=...` and `BW=...` lines — those are raw throughput, not the relevant metric.
+>
+> The number that matters is under **`fsync/fdatasync/sync_file_range` → `sync`**:
+> ```
+> sync (nsec): avg=73.42
+> 99.99th = 6688 nsec ≈ 0.007 ms   ← this is what Ceph and etcd actually wait on
+> ```
+> | Result | Meaning |
+> |:---|:---|
+> | `avg sync < 2 ms` | Ideal — NVMe or fast SSD |
+> | `avg sync 2–10 ms` | Acceptable for a lab |
+> | `avg sync > 10 ms` | Problem — Ceph and etcd will see timeouts |
 
 ### 4. Create Ceph Pool
 

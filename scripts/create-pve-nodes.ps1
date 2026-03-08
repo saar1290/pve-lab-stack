@@ -7,7 +7,8 @@ $switchName = "Proxmox"
 $vmMemory = 16GB
 $vmProcessorCount = 16
 $vmOSDiskSize = 250GB
-$vmCephDiskSize = 310GB
+$vmCephDiskSize = 260GB
+$vmWalDbDiskSize = 48GB  # Disk for Ceph WAL + DB partitions (WAL: 4 GiB, DB: 40 GiB)
 
 # --- Check for Hyper-V Module ---
 if (-not (Get-Module -ListAvailable -Name Hyper-V)) {
@@ -72,8 +73,9 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
         Write-Host "Created directory for $vmName at $vmCephPath\$vmName" -ForegroundColor Gray
     }
 
-    $osDiskPath = "$vmPath\$vmName\$vmName.vhdx"
-    $cephDiskPath = "$vmCephPath\$vmName\$vmName-ceph.vhdx"
+    $osDiskPath    = "$vmPath\$vmName\$vmName.vhdx"
+    $cephDiskPath  = "$vmCephPath\$vmName\$vmName-ceph.vhdx"
+    $walDbDiskPath = "$vmPath\$vmName\$vmName-waldb.vhdx"
 
     # Create and attach OS disk if it doesn't exist
     $existingOsDisk = Get-VMHardDiskDrive -VMName $vmName -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $osDiskPath }
@@ -101,6 +103,20 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
         Add-VMHardDiskDrive -VMName $vmName -Path $cephDiskPath -ControllerType SCSI
     } else {
         Write-Host "Ceph disk is already attached. Skipping." -ForegroundColor Yellow
+    }
+
+    # Create and attach WAL/DB disk if it doesn't exist (used for Ceph BlueStore WAL + DB partitions)
+    $existingWalDbDisk = Get-VMHardDiskDrive -VMName $vmName -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $walDbDiskPath }
+    if (-not $existingWalDbDisk) {
+        if (-not (Test-Path $walDbDiskPath)) {
+            Write-Host "Creating and attaching WAL/DB disk..." -ForegroundColor Gray
+            New-VHD -Path $walDbDiskPath -SizeBytes $vmWalDbDiskSize
+        } else {
+            Write-Host "Attaching existing WAL/DB disk..." -ForegroundColor Gray
+        }
+        Add-VMHardDiskDrive -VMName $vmName -Path $walDbDiskPath -ControllerType SCSI
+    } else {
+        Write-Host "WAL/DB disk is already attached. Skipping." -ForegroundColor Yellow
     }
 
     $vmFirmware = Get-VMFirmware -VMName $vmName

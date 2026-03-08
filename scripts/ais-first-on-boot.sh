@@ -1,6 +1,9 @@
 #! /bin/bash
 
-# First on boot script for the AIS lab. This script will be executed on the first boot of the AIS image and will perform necessary configurations and installations for the lab.
+# First on boot script for the AIS lab.
+LOG="/var/log/ais-first-boot.log"
+exec > >(tee -a "$LOG") 2>&1
+echo "=== AIS first-boot script started: $(date) ==="
 
 # APT sources setup
 # --- Configuration ---
@@ -73,3 +76,55 @@ cat /sys/block/sdb/queue/scheduler
 echo 'ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"' \
   > /etc/udev/rules.d/60-ssd-scheduler.rules
 udevadm control --reload-rules
+
+# Create WAL+DB partitions on /dev/sdc for Ceph BlueStore
+# /dev/sdc is the dedicated WAL/DB disk created by create-pve-nodes.ps1
+WAL_DB_DISK="/dev/sdc"
+
+echo "=== WAL/DB partition setup: $(date) ==="
+echo "Disk layout at start:"
+lsblk
+
+# Wait up to 60 seconds for the disk to appear (udev may be slow on first boot)
+echo "Waiting for $WAL_DB_DISK to appear..."
+for i in $(seq 1 60); do
+    [ -b "$WAL_DB_DISK" ] && break
+    sleep 1
+done
+
+if [ ! -b "$WAL_DB_DISK" ]; then
+    echo "ERROR: $WAL_DB_DISK not found after 60 seconds. Skipping WAL/DB partition creation."
+else
+    echo "$WAL_DB_DISK found. Current state:"
+    lsblk "$WAL_DB_DISK"
+
+    # Only partition if at least 2 partitions don't already exist
+    PART_COUNT=$(lsblk -n -o NAME "$WAL_DB_DISK" | grep -c "├\|└" || sfdisk -l "$WAL_DB_DISK" 2>/dev/null | grep -cE "^${WAL_DB_DISK}[0-9]")
+    if [ "$PART_COUNT" -ge 2 ]; then
+        echo "$WAL_DB_DISK already has $PART_COUNT partition(s). Skipping."
+    else
+        echo "Creating WAL+DB partitions on $WAL_DB_DISK using sfdisk..."
+        wipefs -a "$WAL_DB_DISK"
+
+        # sfdisk accepts a simple partition script (sizes in sectors, 1 sector = 512 bytes)
+        # WAL: 4 GiB = 8388608 sectors; DB: 40 GiB = 83886080 sectors
+        sfdisk "$WAL_DB_DISK" <<'SFDISK'
+label: gpt
+start=2048,    size=8388608,  name="wal"
+start=8390656, size=83886080, name="db"
+SFDISK
+
+        # Force kernel to re-read the partition table
+        sync
+        blockdev --rereadpt "$WAL_DB_DISK" 2>/dev/null || true
+        udevadm trigger --subsystem-match=block
+        udevadm settle --timeout=10
+
+        sleep 2
+        echo "Partition result:"
+        lsblk "$WAL_DB_DISK"
+        sfdisk -l "$WAL_DB_DISK"
+    fi
+fi
+echo "=== AIS first-boot partition script complete: $(date) ==="
+
