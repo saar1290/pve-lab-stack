@@ -48,6 +48,7 @@ module "lab-stack" {
   ]
   kube_vip_version                = "v1.0.4"
   kube_vip_cloud_provider_version = "v0.0.10"
+  nginx_gateway_fabric_version    = "1.6.0"
   rke2_vip                        = "10.0.0.63"
   lb_ip_range                     = "10.0.0.200-10.0.0.210"
   ingress_ip                      = "10.0.0.200"

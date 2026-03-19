@@ -1,8 +1,12 @@
 # Install Gateway API CRDs
 resource "null_resource" "gateway_api_crds" {
+  triggers = {
+    version = "v1.2.0"
+  }
+
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
-    command     = "kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.0.0/standard-install.yaml"
+    command     = "kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.0/standard-install.yaml"
   }
 
   depends_on = [
@@ -117,10 +121,8 @@ YAML
   ]
 }
 
-# kube-vip DaemonSet — acts as the kube-vip.io/kube-vip Gateway API controller.
-# The static pod only manages control-plane VIP + existing LB services.
-# This DaemonSet watches Gateway objects and creates the backing LoadBalancer Service,
-# which the cloud provider then assigns an IP to from the lb_ip_range pool.
+# kube-vip DaemonSet — ARP-announces LoadBalancer Service IPs assigned by the cloud provider.
+# TLS termination and HTTPRoute processing is handled by nginx-gateway-fabric.
 resource "kubectl_manifest" "kube_vip_ds_sa" {
   yaml_body  = <<YAML
 apiVersion: v1
@@ -148,6 +150,9 @@ rules:
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["gateways", "gateways/status", "gatewayclasses", "gatewayclasses/status"]
     verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
 YAML
   depends_on = [kubectl_manifest.kube_vip_ds_sa]
 }
@@ -204,8 +209,6 @@ spec:
               value: "true"
             - name: svc_election
               value: "true"
-            - name: enable_gateway
-              value: "true"
           securityContext:
             capabilities:
               add:
@@ -236,41 +239,38 @@ resource "null_resource" "wait_kube_vip_ds" {
   depends_on = [kubectl_manifest.kube_vip_ds]
 }
 
-# Register kube-vip GatewayClass
-resource "kubectl_manifest" "kube_vip_gateway_class" {
-  yaml_body  = <<YAML
-apiVersion: gateway.networking.k8s.io/v1
-kind: GatewayClass
-metadata:
-  name: kube-vip
-spec:
-  controllerName: kube-vip.io/kube-vip
-YAML
-  depends_on = [null_resource.wait_kube_vip_ds]
+# nginx-gateway-fabric — the actual Gateway API controller.
+# Claims the GatewayClass, processes HTTPRoutes, terminates TLS.
+# kube-vip cloud provider assigns the LB IP; kube-vip DS ARP-announces it.
+resource "helm_release" "nginx_gateway_fabric" {
+  chart            = "nginx-gateway-fabric"
+  name             = "nginx-gateway-fabric"
+  version          = var.nginx_gateway_fabric_version
+  namespace        = "nginx-gateway"
+  repository       = "oci://ghcr.io/nginx/charts"
+  create_namespace = true
+
+  values = [
+    <<-YAML
+    service:
+      annotations:
+        kube-vip.io/loadbalancerIPs: "${var.ingress_ip}"
+    YAML
+  ]
+
+  depends_on = [
+    null_resource.gateway_api_crds,
+    null_resource.wait_kube_vip_ds,
+    kubectl_manifest.kube_vip_cloud_controller_deployment,
+  ]
 }
 
-# Explicit LoadBalancer Service that the cloud controller assigns an IP to.
-# kube-vip DaemonSet programs the ARP for that IP; the Gateway status is then updated.
-resource "kubectl_manifest" "global_gateway_svc" {
-  yaml_body  = <<YAML
-apiVersion: v1
-kind: Service
-metadata:
-  name: global-gateway
-  namespace: kube-system
-  labels:
-    app: global-gateway
-spec:
-  type: LoadBalancer
-  ports:
-    - name: https
-      port: 443
-      protocol: TCP
-      targetPort: 443
-  selector:
-    app: kube-vip-lb
-YAML
-  depends_on = [null_resource.wait_kube_vip_ds]
+resource "null_resource" "wait_ngf" {
+  provisioner "local-exec" {
+    interpreter = ["PowerShell", "-Command"]
+    command     = "kubectl rollout status deployment/nginx-gateway-fabric -n nginx-gateway --timeout=180s"
+  }
+  depends_on = [helm_release.nginx_gateway_fabric]
 }
 
 # Provisioning Gateway
@@ -284,10 +284,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: ca-issuer
 spec:
-  gatewayClassName: kube-vip
-  addresses:
-  - type: IPAddress
-    value: "${var.ingress_ip}"
+  gatewayClassName: nginx
   listeners:
   - name: https
     hostname: "*.${var.domain}"
@@ -303,7 +300,6 @@ spec:
         from: All
 YAML
   depends_on = [
-    kubectl_manifest.kube_vip_gateway_class,
-    kubectl_manifest.global_gateway_svc,
+    null_resource.wait_ngf,
   ]
 }

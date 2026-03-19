@@ -136,6 +136,11 @@ variable "kube_vip_cloud_provider_version" {
   type        = string
 }
 
+variable "nginx_gateway_fabric_version" {
+  description = "The version of nginx-gateway-fabric to deploy"
+  type        = string
+}
+
 variable "lb_ip_range" {
   description = "IP range for kube-vip cloud controller to allocate LoadBalancer IPs (e.g. 10.0.0.200-10.0.0.210)"
   type        = string
