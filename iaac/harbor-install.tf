@@ -41,6 +41,8 @@ resource "null_resource" "harbor_install" {
     docker_certs_dir        = local.docker_certs_dir
     harbor_data_location    = local.harbor_data_location
     harbor_installation_dir = local.harbor_installation_dir
+    ssl_certs_dir           = local.ssl_certs_dir
+    default_admin_password  = local.default_admin_password
   }
 
   provisioner "file" {
@@ -65,7 +67,7 @@ resource "null_resource" "harbor_install" {
     inline = [
       "chmod +x /tmp/install-harbor.sh",
       "dos2unix /tmp/install-harbor.sh",
-      "sudo /tmp/install-harbor.sh ${self.triggers.harbor_hostname} ${self.triggers.harbor_installation_dir} ${self.triggers.harbor_data_location} ${self.triggers.docker_certs_dir} ${local.ssl_certs_dir}"
+      "sudo /tmp/install-harbor.sh ${self.triggers.harbor_hostname} ${self.triggers.harbor_installation_dir} ${self.triggers.harbor_data_location} ${self.triggers.docker_certs_dir} ${self.triggers.ssl_certs_dir} ${self.triggers.default_admin_password}"
     ]
   }
 
@@ -113,11 +115,12 @@ resource "null_resource" "harbor_health_check" {
 
 # Generate random password for Harbor admin user
 resource "random_password" "admin_password" {
-  length  = 16
-  special = false # Using no special characters to ensure bash/curl never break it
-  upper   = true
-  lower   = true
-  numeric = true
+  length           = 16
+  special          = true
+  override_special = "@#%+=-" # bash/JSON-safe chars to meet Harbor v2.14+ password policy
+  upper            = true
+  lower            = true
+  numeric          = true
 
   keepers = {
     harbor_version = var.harbor_version
@@ -128,8 +131,8 @@ resource "random_password" "admin_password" {
 resource "null_resource" "set_harbor_admin_password" {
   triggers = {
     harbor_hostname    = var.harbor_hostname
-    new_admin_password = random_password.admin_password.result
-    admin_password     = local.default_admin_password
+    new_admin_password = nonsensitive(random_password.admin_password.result)
+    admin_password     = nonsensitive(local.default_admin_password)
   }
 
   provisioner "file" {

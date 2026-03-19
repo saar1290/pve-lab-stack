@@ -22,8 +22,6 @@ server:
       - name: global-gateway
         namespace: kube-system
         sectionName: https
-    hostnames:
-      - "argocd.saar-lab.local"
     rules:
       - matches:
           - path:

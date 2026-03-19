@@ -6,5 +6,5 @@ resource "proxmox_virtual_environment_download_file" "ubuntu_qcow2_img" {
   url          = var.ubuntu_img_url
   # need to rename the file to *.qcow2 to indicate the actual file format for import
   file_name = replace(basename(var.ubuntu_img_url), ".img", ".qcow2")
-  overwrite = true # ensure the image is updated if the URL points to a new version, can be set to false for faster provisioning after the initial download
+  overwrite = false # ensure the image is updated if the URL points to a new version, can be set to false for faster provisioning after the initial download
 }

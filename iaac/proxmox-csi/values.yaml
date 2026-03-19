@@ -1,0 +1,18 @@
+config:
+  clusters:
+  - insecure: false
+
+storageClass:
+  - name: proxmox-csi
+    reclaimPolicy: Delete
+    fstype: ext4
+    ssd: true
+    cache: none          # Ceph RBD: bypass host page cache for consistent writes
+    mountOptions:
+      - discard          # enables thin-provisioning reclaim on RBD volumes
+    annotations:
+      storageclass.kubernetes.io/is-default-class: "true"
+
+node:
+  # RKE2 uses a non-standard kubelet directory
+  kubeletDir: /var/lib/rancher/rke2/agent/kubelet

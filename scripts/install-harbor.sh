@@ -8,6 +8,7 @@ HARBOR_INSTALLATION_DIR=$2
 HARBOR_DATA=$3
 DOCKER_CERTS_DIR=$4
 SSL_CERTS_DIR=$5
+ADMIN_PASSWORD=$6
 
 # Environment variables
 HARBOR_CONFIG="${HARBOR_INSTALLATION_DIR}/harbor.yml"
@@ -24,6 +25,7 @@ sed -i "s|certificate: .*|certificate: ${HARBOR_CERT_DIR}/${HARBOR_HOSTNAME}.crt
 sed -i "s|private_key: .*|private_key: ${HARBOR_CERT_DIR}/${HARBOR_HOSTNAME}.key|g" $HARBOR_CONFIG
 sed -i "s|# external_url: .*|external_url: https://${HARBOR_HOSTNAME}|g" $HARBOR_CONFIG
 sed -i "s|data_volume: .*|data_volume: ${HARBOR_DATA}|g" $HARBOR_CONFIG
+sed -i "s|harbor_admin_password: .*|harbor_admin_password: ${ADMIN_PASSWORD}|g" $HARBOR_CONFIG
 echo "Setting up certificates for Harbor 🔐"
 mkdir -p $HARBOR_CERT_DIR
 cp $HARBOR_CERT $HARBOR_CERT_DIR/${HARBOR_HOSTNAME}.crt

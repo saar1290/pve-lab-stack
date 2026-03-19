@@ -14,10 +14,14 @@ while [ "$STATUS_CODE" -ne 200 ]; do
 done
 echo "Harbor is healthy 🩺"
 
-# Check if Harbor is reachable by geeting system info by authenticated API call
+# Check if Harbor is reachable with authenticated API call
 if [ "$STATUS_CODE" -eq 200 ]; then
-  curl -k -s -u "admin:${CURRENT_PASSWORD}" -X GET "https://${HARBOR_HOSTNAME}/api/v2.0/systeminfo"
-  echo "Harbor is reachable ✅"
+  AUTH_CODE=$(curl -k -o /dev/null -s -w "%{http_code}\n" -u "admin:${CURRENT_PASSWORD}" -X GET "https://${HARBOR_HOSTNAME}/api/v2.0/systeminfo")
+  if [ "$AUTH_CODE" -ne 200 ]; then
+    echo "Harbor auth failed with current password. HTTP Code: $AUTH_CODE ❌"
+    exit 1
+  fi
+  echo "Harbor is reachable and authenticated ✅"
 else
   echo "Harbor is not reachable ❌"
   exit 1

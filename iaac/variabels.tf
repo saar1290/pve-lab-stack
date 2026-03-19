@@ -131,6 +131,16 @@ variable "kube_vip_version" {
   type        = string
 }
 
+variable "kube_vip_cloud_provider_version" {
+  description = "The version of the kube-vip cloud provider (cloud controller) to deploy"
+  type        = string
+}
+
+variable "lb_ip_range" {
+  description = "IP range for kube-vip cloud controller to allocate LoadBalancer IPs (e.g. 10.0.0.200-10.0.0.210)"
+  type        = string
+}
+
 variable "rke2_vip" {
   description = "Virtual IP for the RKE2 control-plane HA endpoint (managed by kube-vip)"
   type        = string
@@ -138,6 +148,16 @@ variable "rke2_vip" {
 
 variable "ingress_ip" {
   description = "The IP address for the cluster ingress"
+  type        = string
+}
+
+variable "k8s_datastore" {
+  description = "The Proxmox VE datastore to store the Kubernetes VM disks"
+  type        = string
+}
+
+variable "region" {
+  description = "The region for the Proxmox Ceph cluster (used by the Ceph CSI driver)"
   type        = string
 }
 
@@ -156,10 +176,10 @@ variable "vault_hostname" {
   type        = string
 }
 
-# variable "argocd_version" {
-#   description = "The ArgoCD chart version"
-#   type        = string
-# }
+variable "argocd_version" {
+  description = "The ArgoCD chart version"
+  type        = string
+}
 
 variable "argocd_hostname" {
   description = "The ArgoCD hostname"

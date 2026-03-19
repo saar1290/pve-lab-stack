@@ -82,5 +82,6 @@ provider "kubernetes" {
 
 # # Configure the kubectl Provider
 provider "kubectl" {
-  config_path = "~/.kube/config.yaml"
+  config_path       = "~/.kube/config.yaml"
+  apply_retry_count = 5
 }

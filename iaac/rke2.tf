@@ -123,7 +123,10 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
             - ${var.rke2_vip}
             - ${var.rke2_node_names[count.index]}.${var.domain}
           write-kubeconfig-mode: "0644"
-      - path: /var/lib/rancher/rke2/agent/pod-manifests/kube-vip.yaml
+          node-label:
+            - "topology.kubernetes.io/region=${var.region}"
+            - "topology.kubernetes.io/zone=${var.pve_nodes[count.index]}"
+      - path: ${count.index == 0 ? "/var/lib/rancher/rke2/agent/pod-manifests/kube-vip.yaml" : "/etc/kube-vip-static-pod.yaml"}
         permissions: '0644'
         content: |
           apiVersion: v1
@@ -156,19 +159,22 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
                 value: kube-system
               - name: vip_ddns
                 value: "false"
-              - name: vip_servicesinterface
-                value: "eth0"
               - name: svc_enable
-                value: "true"
-              - name: svc_election
-                value: "true"
-              - name: vip_subnet
-                value: "24"
+                value: "false"
+              # Lease tuning: longer durations prevent rate-limiter context deadline exceeded
+              # under API server load during multi-node bootstrap.
+              - name: vip_leaseduration
+                value: "30"
+              - name: vip_renewdeadline
+                value: "20"
+              - name: vip_retryperiod
+                value: "3"
               securityContext:
                 capabilities:
                   add:
                   - NET_ADMIN
                   - NET_RAW
+                  - SYS_TIME
               volumeMounts:
               - mountPath: /etc/kubernetes/admin.conf
                 name: kubeconfig
@@ -216,12 +222,16 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
       - apt-get update
       - apt-get install -y kubectl
       - curl -sfL https://get.rke2.io | sh -
+      - mkdir -p /var/lib/rancher/rke2/agent/kubelet/plugins_registry
       - systemctl enable rke2-server
       - systemctl start rke2-server
       - |
+        until /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get nodes 2>/dev/null; do sleep 5; done
         if [ "${count.index}" = "0" ]; then
-          until /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get nodes 2>/dev/null; do sleep 5; done
           /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml apply -f /etc/kube-vip-rbac.yaml
+        else
+          mkdir -p /var/lib/rancher/rke2/agent/pod-manifests
+          cp /etc/kube-vip-static-pod.yaml /var/lib/rancher/rke2/agent/pod-manifests/kube-vip.yaml
         fi
     EOF
 
@@ -229,7 +239,11 @@ resource "proxmox_virtual_environment_file" "rke2_node_cloud_init_userdata" {
   }
 
   depends_on = [
-    proxmox_virtual_environment_download_file.ubuntu_qcow2_img
+    proxmox_virtual_environment_download_file.ubuntu_qcow2_img,
+    proxmox_virtual_environment_vm.harbor_vm,
+    null_resource.harbor_daemon_setup,
+    harbor_project.project,
+    harbor_project.proxy_project
   ]
 }
 
@@ -255,16 +269,30 @@ resource "random_password" "rke2_token" {
 resource "null_resource" "rke2_kubeconfig" {
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
-    command = "sleep 120; scp -o StrictHostKeyChecking=no -i ${local.ssh_keys_dir}/rke2_node_ssh_key.pem rke2@${var.rke2_node_ips[0]}:/etc/rancher/rke2/rke2.yaml ${pathexpand("~/.kube/config")}"
+    command     = "sleep 120; scp -o StrictHostKeyChecking=no -i ${local.ssh_keys_dir}/rke2_node_ssh_key.pem rke2@${var.rke2_node_ips[0]}:/etc/rancher/rke2/rke2.yaml ${pathexpand("~/.kube/config")}"
   }
-  depends_on = [ proxmox_virtual_environment_vm.rke2_node ]
+  depends_on = [proxmox_virtual_environment_vm.rke2_node]
 }
 
 # Replace the cluster API server address in the kubeconfig file with the VIP for HA access
 resource "null_resource" "kubeconfig_update" {
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
-    command = "(Get-Content ${pathexpand("~/.kube/config")}) -replace 'server: https://.*:6443', 'server: https://${var.rke2_vip}:6443' | Set-Content ${pathexpand("~/.kube/config.yaml")}"
+    command     = "(Get-Content ${pathexpand("~/.kube/config")}) -replace 'server: https://.*:6443', 'server: https://${var.rke2_vip}:6443' | Set-Content ${pathexpand("~/.kube/config.yaml")}"
   }
-  depends_on = [ null_resource.rke2_kubeconfig ]
+  depends_on = [null_resource.rke2_kubeconfig]
+}
+
+# Apply topology labels to already-running nodes (cloud-init node-label only applies at first join).
+# Zone = the Proxmox node the VM runs on; region = cluster-wide label for the CSI driver.
+resource "null_resource" "rke2_topology_labels" {
+  count = length(var.rke2_node_names)
+  provisioner "local-exec" {
+    interpreter = ["PowerShell", "-Command"]
+    command     = "kubectl label node ${var.rke2_node_names[count.index]} topology.kubernetes.io/region=${var.region} topology.kubernetes.io/zone=${var.pve_nodes[count.index]} --overwrite"
+  }
+  depends_on = [
+    null_resource.kubeconfig_update,
+    null_resource.rke2_cluster_health_check,
+  ]
 }

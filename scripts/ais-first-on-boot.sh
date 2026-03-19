@@ -62,6 +62,38 @@ apt-get update && apt-get dist-upgrade -y
 
 echo "Repository configuration complete."
 
+# NTP / Chrony setup
+# Ceph monitors require clocks within 50ms of each other. Without reliable NTP,
+# clock skew on mon nodes causes HEALTH_WARN (and eventually HEALTH_ERR).
+echo "=== Configuring chrony NTP: $(date) ==="
+apt-get install -y chrony
+
+# Hyper-V exposes a time-sync integration service that can fight with chrony.
+# Disable it so chrony is the sole time source.
+VMBUS_UTIL_PATH=$(find /sys/bus/vmbus/drivers/hv_util -maxdepth 1 -name '*' -type l 2>/dev/null | head -1)
+if [ -n "$VMBUS_UTIL_PATH" ]; then
+    echo "Disabling Hyper-V time-sync integration service..."
+    echo "$VMBUS_UTIL_PATH" > /sys/bus/vmbus/drivers/hv_util/unbind 2>/dev/null || true
+fi
+
+# Persist the Hyper-V time-sync disable across reboots via udev
+cat > /etc/udev/rules.d/99-disable-hyperv-timesync.rules <<'EOF'
+# Disable Hyper-V time-sync so chrony is the sole NTP authority
+ACTION=="add", SUBSYSTEM=="clocksource", KERNEL=="Hyper-V", \
+  RUN+="/bin/sh -c 'echo %k > /sys/bus/vmbus/drivers/hv_util/unbind'"
+EOF
+udevadm control --reload-rules
+
+systemctl enable chrony
+systemctl restart chrony
+
+# Step the clock immediately (safe on first boot, no services depend on it yet)
+chronyc makestep
+echo "Chrony status:"
+chronyc tracking
+
+echo "NTP configuration complete."
+
 # OSD performance tuning
 # This section applies performance tuning for Ceph OSDs, which is relevant for the AIS lab as it includes Ceph storage.
 
