@@ -204,50 +204,26 @@ ssh root@pve-node<#>
 
 ---
 
-## 🤖 Phase 2.5: Configure Terraform API Access (Optional)
-For managing your Proxmox environment through Infrastructure as Code (IaC), you can use Terraform. This requires setting up an API token for secure, password-less authentication.
+## 🤖 Phase 2.5: Terraform Provider Credentials
 
-**Run these commands on `pve-node1` to create a dedicated user, role, and API token for Terraform:**
+The Terraform provider used here is [`bpg/proxmox`](https://registry.terraform.io/providers/bpg/proxmox/latest/docs), which authenticates via **SSH as root** rather than an API token. No dedicated Proxmox user or API token creation is needed.
 
-**1. Create a dedicated user for Terraform:**
-This user will be used exclusively by Terraform to interact with the Proxmox API.
-```bash copy
-pveum user add terraform@pve --comment "Terraform user for IaC"
+The provider requires:
+
+| Credential | Where it comes from |
+| :--- | :--- |
+| Proxmox root SSH private key | `~/.ssh/id_ed25519` (same key embedded in the AIS ISOs) |
+| `PROXMOX_VE_PASSWORD` env var | Root password for the Proxmox API endpoint |
+
+Export the password before running Terraform (or add it to your shell profile):
+
+```powershell
+$env:PROXMOX_VE_PASSWORD = "your-root-password"
 ```
 
-**2. Create a role with specific permissions:**
-Instead of using the highly permissive `Administrator` role, create a custom role with only the necessary privileges for managing VMs.
-```bash copy
-pveum role add Terraform -privs "Realm.AllocateUser, VM.PowerMgmt, VM.GuestAgent.Unrestricted, Sys.Console, Sys.Audit, Sys.AccessNetwork, VM.Config.Cloudinit, VM.Replicate, Pool.Allocate, SDN.Audit, Realm.Allocate, SDN.Use, Mapping.Modify, VM.Config.Memory, VM.GuestAgent.FileSystemMgmt, VM.Allocate, SDN.Allocate, VM.Console, VM.Clone, VM.Backup, Datastore.AllocateTemplate, VM.Snapshot, VM.Config.Network, Sys.Incoming, Sys.Modify, VM.Snapshot.Rollback, VM.Config.Disk, Datastore.Allocate, VM.Config.CPU, VM.Config.CDROM, Group.Allocate, Datastore.Audit, VM.Migrate, VM.GuestAgent.FileWrite, Mapping.Use, Datastore.AllocateSpace, Sys.Syslog, VM.Config.Options, Pool.Audit, User.Modify, VM.Config.HWType, VM.Audit, Sys.PowerMgmt, VM.GuestAgent.Audit, Mapping.Audit, VM.GuestAgent.FileRead, Permissions.Modify"
-```
+> The SSH key at `~/.ssh/id_ed25519` must be the same key that was embedded in the AIS answer files (or copied to the nodes during manual install). The Terraform provider uses it for SSH-based file uploads and `remote-exec` provisioners.
 
-**3. Assign the role to the user at the root level:**
-Apply the newly created role to the `terraform@pve` user, giving it permissions across the entire datacenter.
-```bash copy
-pveum aclmod / -user terraform@pve -role Terraform
-```
-
-**4. Generate the API Token:**
-Create a new API token named `terraform-token` for the user. The `--privsep=0` flag disables privilege separation, which is often required for Terraform.
-```bash copy
-pveum user token add terraform@pve terraform-token --privsep=0
-```
-
-**⚠️ IMPORTANT: Copy Your Token!**
-The command output will contain the full Token ID and the secret. **This is the only time the secret will be displayed.** Copy it immediately and store it in a secure location like a password manager.
-
-The output will look like this:
-```
-┌───────────────┬──────────────────────────────────────────────────┐
-│ key           │ value                                            │
-├───────────────┼──────────────────────────────────────────────────┤
-│ full-token-id │ terraform@pve!terraform-token                    │
-├───────────────┼──────────────────────────────────────────────────┤
-│ secret        │ 2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d             │
-└───────────────┴──────────────────────────────────────────────────┘
-```
-Your API token for Terraform is the `full-token-id` and `secret` combined, like this:
-`terraform@pve!terraform-token=2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d`
+Proceed to the [RKE2 & Kubernetes Deployment Guide](./RKE2-setup.md) to run the two-stage Terraform apply.
 
 **5. Set Terraform Environment Variable:**
 To use the token, set it as a persistent environment variable. This is more secure than hardcoding it in your `.tf` files.
@@ -502,7 +478,7 @@ CephFS provides a POSIX-compliant filesystem that can be mounted by multiple hos
 ## Next Steps: Kubernetes Setup
 With the Proxmox VE cluster and Ceph shared storage fully configured, the infrastructure is now ready for a Kubernetes deployment.
 
-Please proceed to the [RKE2 & Kubernetes on Proxmox Guide](./RKE2-setup.md) for detailed instructions on deploying RKE2, configuring networking with MetalLB, and launching your first application.
+Please proceed to the [RKE2 & Kubernetes Deployment Guide](./RKE2-setup.md) for instructions on running the two-stage Terraform apply that deploys RKE2, the full Kubernetes ecosystem, and all supporting services.
 
 ---
 

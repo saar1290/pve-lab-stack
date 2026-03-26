@@ -10,9 +10,6 @@ resource "proxmox_virtual_environment_role" "csi" {
     "Datastore.Audit",
   ]
 
-  depends_on = [  
-    proxmox_virtual_environment_certificate.proxmox_cert
-  ]
 }
 
 resource "proxmox_virtual_environment_user" "kubernetes" {
@@ -51,11 +48,7 @@ metadata:
     pod-security.kubernetes.io/enforce: privileged
 YAML
 
-  depends_on = [  
-    proxmox_virtual_environment_vm.rke2_node,
-    null_resource.kubeconfig_update,
-    null_resource.rke2_kubeconfig,
-    null_resource.rke2_cluster_health_check,
+  depends_on = [
     proxmox_virtual_environment_user_token.csi,
     proxmox_virtual_environment_acl.csi,
     proxmox_virtual_environment_user.kubernetes,

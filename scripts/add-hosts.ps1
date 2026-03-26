@@ -10,11 +10,13 @@ param (
     [Parameter(Mandatory=$true)]
     [string]$HarborIP,
     [Parameter(Mandatory=$true)]
-    [string]$RKE2Nodes,
+    [string]$TalosNodes,
     [Parameter(Mandatory=$true)]
-    [string]$RKE2IPs,
+    [string]$TalosIPs,
     [Parameter(Mandatory=$true)]
     [string]$ArgoCDHostname,
+    [Parameter(Mandatory=$true)]
+    [string]$ArgoCDGrpcHostname,
     [Parameter(Mandatory=$true)]
     [string]$VaultHostname,
     [Parameter(Mandatory=$true)]
@@ -30,13 +32,13 @@ $hostsFile = "C:\Windows\System32\drivers\etc\hosts"
 # Split comma-separated strings into arrays
 $PVENodesList = $PVENodes -split ','
 $PVEIPsList   = $PVEIPs   -split ','
-$RKE2NodesList = $RKE2Nodes -split ','
-$RKE2IPsList   = $RKE2IPs   -split ','
+$TalosNodesList = $TalosNodes -split ','
+$TalosIPsList   = $TalosIPs   -split ','
 
 # --- Run as Administrator Check ---
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Warning "This script requires Administrator privileges. Attempting to elevate..."
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -RKE2Nodes `"$RKE2Nodes`" -RKE2IPs `"$RKE2IPs`" -ArgoCDHostname `"$ArgoCDHostname`" -VaultHostname `"$VaultHostname`" -IngressIP `"$IngressIP`" -Domain `"$Domain`""
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -TalosNodes `"$TalosNodes`" -TalosIPs `"$TalosIPs`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -VaultHostname `"$VaultHostname`" -IngressIP `"$IngressIP`" -Domain `"$Domain`""
     Write-Host "Script is running with elevated privileges. Please re-run the script if it does not automatically restart."
     exit
 }
@@ -70,12 +72,16 @@ if ($HarborHostname -and $HarborIP) {
     Add-HostEntry $HarborIP $HarborHostname
 }
 
-for ($i = 0; $i -lt $RKE2NodesList.Count; $i++) {
-    Add-HostEntry $RKE2IPsList[$i] "$($RKE2NodesList[$i]).$Domain"
+for ($i = 0; $i -lt $TalosNodesList.Count; $i++) {
+    Add-HostEntry $TalosIPsList[$i] "$($TalosNodesList[$i]).$Domain"
 }
 
 if ($ArgoCDHostname -and $IngressIP) {
     Add-HostEntry $IngressIP $ArgoCDHostname
+}
+
+if ($ArgoCDGrpcHostname -and $IngressIP) {
+    Add-HostEntry $IngressIP $ArgoCDGrpcHostname
 }
 
 if ($VaultHostname -and $IngressIP) {

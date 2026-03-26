@@ -21,24 +21,28 @@ resource "tls_self_signed_cert" "ca_cert" {
   validity_period_hours = 87600 # 10 years
   early_renewal_hours   = 168
   is_ca_certificate     = true
-  allowed_uses          = []
+  allowed_uses = [
+    "cert_signing",
+    "crl_signing",
+    "digital_signature",
+  ]
 }
 
 # Write certificate and private key to file
 resource "local_file" "ca_cert_pem" {
   content  = tls_self_signed_cert.ca_cert.cert_pem
-  filename = "${path.root}/ssl/ca.crt"
+  filename = "${path.root}/../ssl/ca.crt"
 }
 
 resource "local_file" "ca_private_key_pem" {
   content  = tls_self_signed_cert.ca_cert.private_key_pem
-  filename = trimspace("${path.root}/ssl/ca.key")
+  filename = trimspace("${path.root}/../ssl/ca.key")
 }
 
 # Import CA to Windows Trusted Root Certification Authorities store
 resource "null_resource" "import_ca_to_windows_trusted_root" {
   provisioner "local-exec" {
-    command     = "Start-Process powershell -Verb RunAs -ArgumentList '-Command', 'certutil -addstore -f Root ${path.cwd}/ssl/ca.crt'"
+    command     = "Start-Process powershell -Verb RunAs -ArgumentList '-Command', 'certutil -addstore -f Root ${path.cwd}/../ssl/ca.crt'"
     interpreter = ["PowerShell"]
   }
 }

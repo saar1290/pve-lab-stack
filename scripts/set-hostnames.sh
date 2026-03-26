@@ -7,8 +7,8 @@ ARGOCD_HOSTNAME=$3
 ARGOCD_GRPC_HOSTNAME=$4
 VAULT_HOSTNAME=$5
 INGRESS_IP=$6
-RKE2_NODES=$7
-RKE2_IPS=$8
+TALOS_NODES=$7
+TALOS_IPS=$8
 DOMAIN=$9
 
 # Set hostname entry for Harbor and RKE2 nodes in the host machine's /etc/hosts file to allow access to Harbor and RKE2 nodes using their hostnames from the host machine
@@ -18,13 +18,13 @@ ARGOCD_GRPC_NAME_ENTRY="${INGRESS_IP} ${ARGOCD_GRPC_HOSTNAME}"
 VAULT_NAME_ENTRY="${INGRESS_IP} ${VAULT_HOSTNAME}"
 
 # Split comma-separated strings into arrays
-IFS=',' read -ra RKE2_NODES_ARR <<< "$RKE2_NODES"
-IFS=',' read -ra RKE2_IPS_ARR  <<< "$RKE2_IPS"
+IFS=',' read -ra TALOS_NODES_ARR <<< "$TALOS_NODES"
+IFS=',' read -ra TALOS_IPS_ARR  <<< "$TALOS_IPS"
 
-# Loop through RKE2 nodes and add hostname entries to /etc/hosts
-for i in "${!RKE2_NODES_ARR[@]}"; do
-    NODE="${RKE2_NODES_ARR[$i]}"
-    IP="${RKE2_IPS_ARR[$i]}"
+# Loop through Talos nodes and add hostname entries to /etc/hosts
+for i in "${!TALOS_NODES_ARR[@]}"; do
+    NODE="${TALOS_NODES_ARR[$i]}"
+    IP="${TALOS_IPS_ARR[$i]}"
     NODE_ENTRY="${IP} ${NODE}.${DOMAIN}"
     if grep -q "${NODE}" /etc/hosts; then
         echo "Hostname entry for ${NODE} already exists in /etc/hosts"

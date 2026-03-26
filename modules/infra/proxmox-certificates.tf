@@ -4,6 +4,8 @@ resource "proxmox_virtual_environment_certificate" "proxmox_cert" {
   node_name   = var.pve_nodes[count.index]
   private_key = sensitive(trimspace(tls_private_key.rsa-4096-proxmox.private_key_pem))
   overwrite   = true
+
+  depends_on = [tls_self_signed_cert.ca_cert]
 }
 
 resource "tls_private_key" "rsa-4096-proxmox" {
@@ -12,7 +14,7 @@ resource "tls_private_key" "rsa-4096-proxmox" {
   depends_on = [null_resource.import_ca_to_windows_trusted_root]
 }
 
-# Request self-signed certificate for Proxmox VE
+# Request certificate for Proxmox VE nodes
 resource "tls_cert_request" "csr_proxmox_virtual_environment_certificate" {
   private_key_pem = tls_private_key.rsa-4096-proxmox.private_key_pem
   subject {
@@ -27,30 +29,30 @@ resource "tls_cert_request" "csr_proxmox_virtual_environment_certificate" {
   dns_names = concat(local.nodes_san_dns_names, [var.proxmox_host])
 }
 
-# Signed certificate for Proxmox VE using the CA
+# Signed certificate for Proxmox VE using the root CA
 resource "tls_locally_signed_cert" "proxmox_cert" {
   cert_request_pem   = tls_cert_request.csr_proxmox_virtual_environment_certificate.cert_request_pem
   ca_private_key_pem = tls_self_signed_cert.ca_cert.private_key_pem
   ca_cert_pem        = tls_self_signed_cert.ca_cert.cert_pem
 
-  validity_period_hours = 26280 # 3 year
+  validity_period_hours = 26280 # 3 years
+  early_renewal_hours   = 168
+  is_ca_certificate     = false
 
   allowed_uses = [
     "key_encipherment",
-    "data_encipherment",
-    "digital_signature"
+    "digital_signature",
+    "server_auth",
   ]
-  early_renewal_hours = 168
-  is_ca_certificate   = false
 }
 
 # Write the certificate and private key to files
 resource "local_file" "proxmox_cert_pem" {
   content  = tls_locally_signed_cert.proxmox_cert.cert_pem
-  filename = "${path.root}/ssl/proxmox.crt"
+  filename = "${path.root}/../ssl/proxmox.crt"
 }
 
 resource "local_file" "proxmox_key_pem" {
   content  = tls_private_key.rsa-4096-proxmox.private_key_pem
-  filename = "${path.root}/ssl/proxmox.key"
+  filename = "${path.root}/../ssl/proxmox.key"
 }

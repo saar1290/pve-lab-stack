@@ -8,12 +8,6 @@ resource "null_resource" "gateway_api_crds" {
     interpreter = ["PowerShell", "-Command"]
     command     = "kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.0/standard-install.yaml"
   }
-
-  depends_on = [
-    null_resource.rke2_kubeconfig,
-    null_resource.kubeconfig_update,
-    null_resource.rke2_cluster_health_check
-  ]
 }
 
 # kube-vip cloud controller — manages LB IP pool and implements the kube-vip.io/kube-vip Gateway controller
@@ -197,7 +191,7 @@ spec:
       hostNetwork: true
       containers:
         - name: kube-vip-lb
-          image: ghcr.io/kube-vip/kube-vip:${var.kube_vip_version}
+          image: "${var.harbor_hostname}/ghcr-proxy/kube-vip/kube-vip:${var.kube_vip_version}"
           args:
             - manager
           env:
@@ -255,6 +249,8 @@ resource "helm_release" "nginx_gateway_fabric" {
     service:
       annotations:
         kube-vip.io/loadbalancerIPs: "${var.ingress_ip}"
+    image:
+      repository: "${var.harbor_hostname}/ghcr-proxy/nginx/nginx-gateway-fabric"
     YAML
   ]
 

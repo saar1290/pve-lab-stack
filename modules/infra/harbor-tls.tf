@@ -3,7 +3,7 @@
 resource "tls_private_key" "rsa-4096-harbor" {
   algorithm  = "RSA"
   rsa_bits   = 4096
-  depends_on = [proxmox_virtual_environment_vm.harbor_vm]
+  depends_on = [null_resource.harbor_docker_install]
 }
 
 # Request self-signed certificate for Harbor
@@ -35,8 +35,8 @@ resource "tls_locally_signed_cert" "harbor_cert" {
 
   allowed_uses = [
     "key_encipherment",
-    "data_encipherment",
-    "digital_signature"
+    "digital_signature",
+    "server_auth",
   ]
   early_renewal_hours = 168
   is_ca_certificate   = false
@@ -52,9 +52,9 @@ resource "null_resource" "write_harbor_certificates_files" {
   provisioner "remote-exec" {
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
     inline = [
       "sudo mkdir -p ${self.triggers.docker_certs_dir}",

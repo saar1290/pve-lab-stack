@@ -1,0 +1,65 @@
+global:
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+
+configs:
+  params:
+    server.insecure: true
+  cm:
+    exec.enabled: true
+    timeout.reconciliation: 30s
+    statusbadge.enabled: true
+
+controller:
+  replicaCount: 3
+
+redis-ha:
+  enabled: true
+  topologySpreadConstraints:
+    enabled: true
+    maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+
+applicationSet:
+  replicas: 3
+
+repoServer:
+  autoscaling:
+    enabled: true
+
+server:
+  autoscaling:
+    enabled: true
+  httproute:
+    enabled: true
+    parentRefs:
+      - name: global-gateway
+        namespace: kube-system
+        sectionName: https
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - name: argocd-server
+            port: 80
+            weight: 100
+  grpcroute:
+    enabled: true
+    parentRefs:
+      - name: global-gateway
+        namespace: kube-system
+        sectionName: grpc
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - name: argocd-server
+            port: 443
+            weight: 100

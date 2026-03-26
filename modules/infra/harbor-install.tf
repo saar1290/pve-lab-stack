@@ -5,22 +5,22 @@ resource "null_resource" "harbor_download" {
     harbor_installation_dir = local.harbor_installation_dir
   }
   provisioner "file" {
-    source      = "${path.root}/scripts/download-harbor.sh"
+    source      = "${path.root}/../scripts/download-harbor.sh"
     destination = "/tmp/download-harbor.sh"
 
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
   }
   provisioner "remote-exec" {
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
     inline = [
       "chmod +x /tmp/download-harbor.sh",
@@ -46,23 +46,23 @@ resource "null_resource" "harbor_install" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/install-harbor.sh"
+    source      = "${path.root}/../scripts/install-harbor.sh"
     destination = "/tmp/install-harbor.sh"
 
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
   }
 
   provisioner "remote-exec" {
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
     inline = [
       "chmod +x /tmp/install-harbor.sh",
@@ -86,23 +86,23 @@ resource "null_resource" "harbor_health_check" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/harbor-health-check.sh"
+    source      = "${path.root}/../scripts/harbor-health-check.sh"
     destination = "/tmp/harbor-health-check.sh"
 
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
   }
 
   provisioner "remote-exec" {
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
     inline = [
       "chmod +x /tmp/harbor-health-check.sh",
@@ -136,23 +136,23 @@ resource "null_resource" "set_harbor_admin_password" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/set-harbor-admin-password.sh"
+    source      = "${path.root}/../scripts/set-harbor-admin-password.sh"
     destination = "/tmp/set-harbor-admin-password.sh"
 
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
   }
 
   provisioner "remote-exec" {
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
     inline = [
       "chmod +x /tmp/set-harbor-admin-password.sh",
@@ -174,23 +174,23 @@ resource "null_resource" "harbor_daemon_setup" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/install-harbor-service.sh"
+    source      = "${path.root}/../scripts/install-harbor-service.sh"
     destination = "/tmp/install-harbor-service.sh"
 
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
   }
 
   provisioner "remote-exec" {
     connection {
       type        = "ssh"
-      user        = "harbor"
+      user        = "root"
       host        = var.harbor_ip
-      private_key = local_file.harbor_vm_ssh_key.content
+      private_key = local_file.harbor_lxc_ssh_key.content
     }
 
     inline = [
