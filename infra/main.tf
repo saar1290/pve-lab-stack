@@ -7,9 +7,10 @@ module "infra" {
   source = "../modules/infra"
 
   # Proxmox
-  proxmox_host = "prox.lab.local"
-  pve_nodes    = ["pve-node1", "pve-node2", "pve-node3"]
-  pve_ips      = ["10.0.0.100", "10.0.0.101", "10.0.0.102"]
+  proxmox_host             = "prox.lab.local"
+  pve_nodes                = ["pve-node1", "pve-node2", "pve-node3"]
+  pve_ips                  = ["10.0.0.100", "10.0.0.101", "10.0.0.102"]
+  pve_ssh_private_key_path = pathexpand("~/.ssh/id_ed25519")
 
   # PKI
   ca_common_name      = "lab-ca"
@@ -67,13 +68,20 @@ module "infra" {
   haproxy_ip       = "10.0.0.70"
 
   # Talos cluster
-  talos_version = "v1.12.6"
+  talos_version        = "v1.12.6"
+  talos_cluster_name   = "talos-lab"
+  talos_resolver_nameservers = ["8.8.8.8", "8.8.4.4"]
   talos_control_plane_names = ["talos-node1", "talos-node2", "talos-node3"]
   talos_control_plane_ips = ["10.0.0.60",  "10.0.0.61",  "10.0.0.62"]
   talos_control_plane_cpu_cores = 4
   talos_control_plane_memory    = 8192
   talos_control_plane_disk_size = 100
-  talos_control_plane_count = 3
+  talos_install_disk            = "/dev/sda"  # virtio-scsi (scsi0) on q35 = /dev/sda
+  talos_worker_names = ["talos-worker1", "talos-worker2", "talos-worker3"]
+  talos_worker_ips   = ["10.0.0.63",  "10.0.0.64",  "10.0.0.65"]
+  talos_worker_cpu_cores = 4
+  talos_worker_memory    = 8192
+  talos_worker_disk_size = 100
   # Pre-populated into /etc/hosts on all VMs so services are resolvable before DNS is ready
   ingress_ip           = "10.0.0.200"
   argocd_hostname      = "argocd.lab.local"
