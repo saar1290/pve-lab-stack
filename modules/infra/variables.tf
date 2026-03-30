@@ -150,14 +150,19 @@ variable "haproxy_ip" {
   type        = string
 }
 
+variable "pve_ssh_private_key_path" {
+  description = "Path to the SSH private key used to connect to Proxmox VE nodes"
+  type        = string
+}
+
 variable "talos_version" {
   description = "The version of Talos to use for the Talos cluster"
   type        = string
 }
 
-variable "talos_control_plane_count" {
-  description = "Number of Talos control plane nodes"
-  type        = number
+variable "talos_cluster_name" {
+  description = "Name of the Talos/Kubernetes cluster"
+  type        = string
 }
 
 variable "talos_control_plane_ips" {
@@ -185,41 +190,41 @@ variable "talos_control_plane_disk_size" {
   type        = number
 }
 
+variable "talos_worker_ips" {
+  description = "List of Talos worker node IP addresses"
+  type        = list(string)
+}
 
-# variable "rke2_node_names" {
-#   description = "List of RKE2 node names"
-#   type        = list(string)
-# }
+variable "talos_worker_names" {
+  description = "List of Talos worker node names"
+  type        = list(string)
+}
 
-# variable "rke2_node_ips" {
-#   description = "List of RKE2 node IP addresses"
-#   type        = list(string)
-# }
+variable "talos_worker_cpu_cores" {
+  description = "Number of CPU cores for each Talos worker node"
+  type        = number
+}
 
-# variable "kube_vip_version" {
-#   description = "The version of kube-vip to use"
-#   type        = string
-# }
+variable "talos_worker_memory" {
+  description = "Amount of memory (in MiB) for each Talos worker node"
+  type        = number
+}
 
-# variable "rke2_vip" {
-#   description = "Virtual IP for the RKE2 control-plane HA endpoint (managed by kube-vip)"
-#   type        = string
-# }
+variable "talos_worker_disk_size" {
+  description = "Disk size (in GiB) for each Talos worker node"
+  type        = number
+}
 
-# variable "rke2_node_cpu_cores" {
-#   description = "Number of CPU cores for each RKE2 node"
-#   type        = number
-# }
+variable "talos_install_disk" {
+  description = "Block device path Talos installs onto (e.g. /dev/sda for virtio-scsi on q35)"
+  type        = string
+}
 
-# variable "rke2_node_memory" {
-#   description = "Amount of memory (in MiB) for each RKE2 node"
-#   type        = number
-# }
-
-# variable "rke2_node_disk_size" {
-#   description = "Disk size (in GiB) for each RKE2 node"
-#   type        = number
-# }
+variable "talos_resolver_nameservers" {
+  description = "List of DNS nameservers for Talos nodes (optional, defaults to empty list meaning 'use host resolvers')"
+  type        = list(string)
+  default     = null
+}
 
 variable "region" {
   description = "Region label for topology and the Proxmox CSI driver"

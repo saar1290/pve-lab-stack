@@ -8,6 +8,10 @@ terraform {
       source  = "goharbor/harbor"
       version = "~> 3.11"
     }
+    talos = {
+      source  = "siderolabs/talos"
+      version = "~> 0"
+    }
   }
 }
 
@@ -17,7 +21,7 @@ provider "proxmox" {
   ssh {
     agent       = false
     username    = "root"
-    private_key = file("~/.ssh/id_ed25519")
+    private_key = file(var.pve_ssh_private_key_path)
     node {
       address = var.pve_ips[0]
       port    = 22

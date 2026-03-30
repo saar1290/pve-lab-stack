@@ -9,6 +9,16 @@ Write-Host "   kubectl Toolchain Setup" -ForegroundColor White
 Write-Host "========================================" -ForegroundColor DarkGray
 Write-Host ""
 
+# -- Load tool versions from versions.json -----------------------------------
+$versionsFile = Join-Path $PSScriptRoot "versions.json"
+if (!(Test-Path $versionsFile)) {
+    Write-Warn "versions.json not found at $versionsFile - talosctl version will default to latest"
+    $versions = @{ talosctl = "latest" }
+} else {
+    $versions = Get-Content $versionsFile | ConvertFrom-Json
+    Write-Ok "Loaded versions from versions.json"
+}
+
 # -- Ensure Chocolatey is available -----------------------------------------
 Write-Step "Checking Chocolatey..."
 if (!(Get-Command choco -ErrorAction SilentlyContinue)) {
@@ -114,6 +124,51 @@ if (!(Select-String -Path $PROFILE -Pattern '__kubectlCompleterBlock' -Quiet)) {
     Write-Ok "Alias completion already present in profile."
 }
 
+# -- talosctl ----------------------------------------------------------------
+Write-Step "Installing talosctl..."
+$talosVersion = $versions.talosctl
+$talosDir     = "$env:ProgramData\talosctl"
+$talosBin     = "$talosDir\talosctl.exe"
+
+if (!(Test-Path $talosDir)) {
+    New-Item -ItemType Directory -Path $talosDir -Force | Out-Null
+}
+
+$needsInstall = $true
+if (Test-Path $talosBin) {
+    $existing = & $talosBin version --client 2>&1 | Select-String -Pattern 'Tag:\s*(v[\d.]+)'
+    if ($existing -and $existing.Matches[0].Groups[1].Value -eq $talosVersion) {
+        Write-Ok "talosctl $talosVersion already installed."
+        $needsInstall = $false
+    } else {
+        Write-Doing "Found different version - reinstalling talosctl $talosVersion..."
+    }
+}
+
+if ($needsInstall) {
+    $url = "https://github.com/siderolabs/talos/releases/download/$talosVersion/talosctl-windows-amd64.exe"
+    Write-Doing "Downloading talosctl $talosVersion from GitHub..."
+    # Use curl.exe instead of Invoke-WebRequest - IWR can silently produce a
+    # corrupted/partial file when a TLS decryption error occurs mid-stream.
+    curl.exe -L -o $talosBin $url --progress-bar
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn "curl.exe failed (exit $LASTEXITCODE) - download may be incomplete."
+        exit 1
+    }
+    Write-Ok "talosctl $talosVersion downloaded."
+}
+
+# Add talosctl dir to user PATH if not already present
+$userPath = [System.Environment]::GetEnvironmentVariable('PATH', 'User')
+if ($userPath -notlike "*$talosDir*") {
+    [System.Environment]::SetEnvironmentVariable('PATH', "$userPath;$talosDir", 'User')
+    $env:PATH += ";$talosDir"
+    Write-Ok "Added $talosDir to user PATH."
+} else {
+    Write-Ok "$talosDir already in PATH."
+}
+Write-Ok "talosctl ready."
+
 Write-Host ""
 Write-Host "========================================" -ForegroundColor DarkGray
 Write-Host " All done! " -ForegroundColor Green -NoNewline
@@ -127,6 +182,7 @@ Write-Host "kn" -ForegroundColor Cyan -NoNewline
 Write-Host "=kubens  " -ForegroundColor Gray -NoNewline
 Write-Host "kx" -ForegroundColor Cyan -NoNewline
 Write-Host "=kubectx" -ForegroundColor Gray
+Write-Host "  talosctl : $talosVersion -> $talosBin" -ForegroundColor DarkGray
 Write-Host "  Completion: k <TAB> works just like kubectl <TAB>" -ForegroundColor DarkGray
 Write-Host "  Colors   : k/kubectl output is colorized via kubecolor" -ForegroundColor DarkGray
 Write-Host "========================================" -ForegroundColor DarkGray
