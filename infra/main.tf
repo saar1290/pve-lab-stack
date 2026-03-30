@@ -1,6 +1,6 @@
 # Stage 1: Infra
-# Provisions the root CA, Proxmox node certificates, Harbor registry, and RKE2 VMs.
-# After apply, wait for RKE2 post-provisioning to stabilise
+# Provisions the root CA, Proxmox node certificates, Harbor registry, and Talos VMs.
+# After apply, wait for Talos post-provisioning to stabilise
 # (coredns, metrics-server, nginx, etc.) before running the apps (stage 2).
 
 module "infra" {
@@ -51,15 +51,6 @@ module "infra" {
     { provider = "docker-registry", endpoint = "https://mcr.microsoft.com",  project_name = "mcr-proxy"    },
     { provider = "docker-registry", endpoint = "https://ecr-public.aws.com", project_name = "ecr-proxy"    },
   ]
-
-  # RKE2 cluster
-  # rke2_node_names  = ["rke2-node1", "rke2-node2", "rke2-node3"]
-  # rke2_node_ips    = ["10.0.0.60",  "10.0.0.61",  "10.0.0.62" ]
-  # rke2_node_cpu_cores = 4
-  # rke2_node_memory    = 24576
-  # rke2_node_disk_size = 100
-  # kube_vip_version = "v1.0.4"
-  # rke2_vip         = "10.0.0.63"
   
   # HAProxy LXC container for Talos control plane nodes LoadBalancing
   haproxy_lxc_cpu_cores = 2
