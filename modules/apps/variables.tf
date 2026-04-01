@@ -1,50 +1,22 @@
 locals {
-  ssl_certs_dir = "${path.root}/../ssl"
-}
-
-variable "proxmox_host" {
-  description = "The Proxmox VE DNS name"
-  type        = string
-}
-
-variable "domain" {
-  description = "The cluster domain"
-  type        = string
-}
-
-variable "organization" {
-  description = "Organization for TLS certificate subjects"
-  type        = string
-}
-
-variable "organizational_unit" {
-  description = "Organizational unit for TLS certificate subjects"
-  type        = string
-}
-
-variable "country" {
-  description = "Country for TLS certificate subjects"
-  type        = string
-}
-
-variable "province" {
-  description = "Province for TLS certificate subjects"
-  type        = string
-}
-
-variable "locality" {
-  description = "Locality for TLS certificate subjects"
-  type        = string
-}
-
-variable "region" {
-  description = "Region label for the Proxmox CSI driver topology"
-  type        = string
-}
-
-variable "k8s_datastore" {
-  description = "The Proxmox VE datastore for Kubernetes persistent volumes"
-  type        = string
+  ssl_certs_dir       = "${path.root}/../ssl"
+  ca_cert_pem         = file("${path.root}/../ssl/ca.crt")
+  proxmox_host        = lookup(data.terraform_remote_state.infra.outputs, "proxmox_host", "")
+  pve_ips             = lookup(data.terraform_remote_state.infra.outputs, "pve_ips", [])
+  pve_nodes           = lookup(data.terraform_remote_state.infra.outputs, "pve_nodes", [])
+  harbor_hostname     = lookup(data.terraform_remote_state.infra.outputs, "harbor_hostname", "")
+  argocd_hostname     = "${lookup(data.terraform_remote_state.infra.outputs, "argocd_hostname", "")}"
+  argocd_grpc_hostname = "${lookup(data.terraform_remote_state.infra.outputs, "argocd_grpc_hostname", "")}"
+  vault_hostname     = "${lookup(data.terraform_remote_state.infra.outputs, "vault_hostname", "")}"
+  domain              = lookup(data.terraform_remote_state.infra.outputs, "domain", "")
+  region              = lookup(data.terraform_remote_state.infra.outputs, "region", "")
+  organization        = lookup(data.terraform_remote_state.infra.outputs, "organization", "")
+  organizational_unit = lookup(data.terraform_remote_state.infra.outputs, "organizational_unit", "")
+  country             = lookup(data.terraform_remote_state.infra.outputs, "country", "")
+  province            = lookup(data.terraform_remote_state.infra.outputs, "province", "")
+  locality            = lookup(data.terraform_remote_state.infra.outputs, "locality", "")
+  k8s_datastore       = lookup(data.terraform_remote_state.infra.outputs, "k8s_datastore", "")
+  dns_ip              = lookup(data.terraform_remote_state.infra.outputs, "dns_ip", "")
 }
 
 variable "cert_manager_version" {
@@ -77,27 +49,12 @@ variable "ingress_ip" {
   type        = string
 }
 
-variable "harbor_hostname" {
-  description = "Harbor registry hostname (used in image pull paths)"
-  type        = string
-}
-
 variable "argocd_version" {
   description = "ArgoCD Helm chart version"
   type        = string
 }
 
-variable "argocd_hostname" {
-  description = "ArgoCD hostname"
-  type        = string
-}
-
-variable "argocd_grpc_hostname" {
-  description = "ArgoCD gRPC hostname"
-  type        = string
-}
-
-variable "vault_hostname" {
-  description = "Vault hostname"
+variable "vault_version" {
+  description = "Vault Helm chart version"
   type        = string
 }

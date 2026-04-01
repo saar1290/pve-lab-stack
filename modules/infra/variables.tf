@@ -3,7 +3,7 @@ locals {
   ssh_keys_dir        = "${path.root}/../ssh"
   nodes_san_dns_names = [for node in var.pve_nodes : "${node}.${var.domain}"]
 
-  harbor_lxc_name          = "harbor"
+  harbor_lxc_name         = "harbor"
   harbor_data_location    = "~/harbor-data"
   harbor_installation_dir = "~/harbor"
   default_admin_password  = "Harbor12345"
@@ -122,8 +122,8 @@ variable "harbor_projects" {
 
 variable "remote_repositories" {
   description = "List of remote registries to proxy through Harbor"
-  type = list(object({
-    provider     = string
+  type = list(object({    name         = string
+     provider     = string
     endpoint     = string
     project_name = string
   }))
@@ -148,6 +148,26 @@ variable "haproxy_lxc_disk_size" {
 variable "haproxy_ip" {
   description = "IP address for the HAProxy LXC container"
   type        = string
+}
+
+variable "dns_ip" {
+  description = "IP address for the dnsmasq DNS LXC container"
+  type        = string
+}
+
+variable "dns_lxc_cpu_cores" {
+  description = "Number of CPU cores for the DNS LXC container"
+  type        = number
+}
+
+variable "dns_lxc_memory" {
+  description = "Amount of memory (in MiB) for the DNS LXC container"
+  type        = number
+}
+
+variable "dns_lxc_disk_size" {
+  description = "Disk size (in GiB) for the DNS LXC container"
+  type        = number
 }
 
 variable "pve_ssh_private_key_path" {

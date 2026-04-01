@@ -12,32 +12,32 @@ resource "helm_release" "argocd" {
   set = [
     {
       name  = "server.httproute.hostnames[0]"
-      value = var.argocd_hostname
+      value = local.argocd_hostname
     },
     {      
       name  = "server.grpcroute.hostnames[0]"
-      value = var.argocd_grpc_hostname
+      value = local.argocd_grpc_hostname
     },
     {
       name = "global.domain"
-      value = var.argocd_hostname
+      value = local.argocd_hostname
     },
     {
       name = "global.image.repository"
-      value = "${var.harbor_hostname}/quay-proxy/argocdproj/argocd"
+      value = "${local.harbor_hostname}/quay-proxy/argoproj/argocd"
     },
     {
       name = "redis-ha.image.repository"
-      value = "${var.harbor_hostname}/ecr-proxy/docker/library/redis"
+      value = "${local.harbor_hostname}/ecr-proxy/docker/library/redis"
     },
     {
       name = "redis-ha.haProxy.image.repository"
-      value = "${var.harbor_hostname}/ecr-proxy/docker/library/haproxy"
+      value = "${local.harbor_hostname}/ecr-proxy/docker/library/haproxy"
     }
   ]
   depends_on = [
     helm_release.proxmox_csi,
     helm_release.cert_manager,
-    # helm_release.vault
+    helm_release.vault
   ]
 }

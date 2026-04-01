@@ -29,6 +29,19 @@ output "proxmox_host" {
   value       = var.proxmox_host
 }
 
+output "dns_ip" {
+  description = "IP address of the internal dnsmasq DNS LXC"
+  value       = var.dns_ip
+}
+
+output "pve_ips" {
+  value = var.pve_ips
+}
+
+output "pve_nodes" {
+  value = var.pve_nodes
+}
+
 output "domain" {
   description = "The domain for all cluster services"
   value       = var.domain
@@ -87,4 +100,8 @@ output "harbor_lxc_ip" {
 
 output "argocd_url" {
   value = "https://${var.argocd_hostname}"
+}
+
+output "talos_nodes_nic" {
+  value = [for iface in proxmox_virtual_environment_vm.talos_control_plane_vm[0].network_interface_names : iface if can(regex("^.*(ens|enp|eth).*", iface))][0]
 }

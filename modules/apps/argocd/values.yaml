@@ -39,15 +39,6 @@ server:
       - name: global-gateway
         namespace: kube-system
         sectionName: https
-    rules:
-      - matches:
-          - path:
-              type: PathPrefix
-              value: /
-        backendRefs:
-          - name: argocd-server
-            port: 80
-            weight: 100
   grpcroute:
     enabled: true
     parentRefs:
@@ -56,10 +47,4 @@ server:
         sectionName: grpc
     rules:
       - matches:
-          - path:
-              type: PathPrefix
-              value: /
-        backendRefs:
-          - name: argocd-server
-            port: 443
-            weight: 100
+          - {}

@@ -17,7 +17,7 @@ resource "helm_release" "cert_manager" {
     },
     {
       name  = "global.imageRegistry"
-      value = "${var.harbor_hostname}/quay-proxy"
+      value = "${local.harbor_hostname}/quay-proxy"
     }
   ]
 
@@ -41,11 +41,11 @@ resource "tls_cert_request" "csr_cert_manager" {
 
   subject {
     common_name         = "cert-manager-ca"
-    organization        = var.organization
-    organizational_unit = var.organizational_unit
-    country             = var.country
-    province            = var.province
-    locality            = var.locality
+    organization        = local.organization
+    organizational_unit = local.organizational_unit
+    country             = local.country
+    province            = local.province
+    locality            = local.locality
   }
 }
 

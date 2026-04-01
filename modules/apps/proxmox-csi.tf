@@ -8,6 +8,7 @@ resource "proxmox_virtual_environment_role" "csi" {
     "Datastore.Allocate",
     "Datastore.AllocateSpace",
     "Datastore.Audit",
+    "Sys.Audit",
   ]
 
 }
@@ -57,19 +58,35 @@ YAML
   ]
 }
 
+# Secret holding the lab CA certificate for proxmox-csi to verify the Proxmox API TLS cert
+resource "kubectl_manifest" "proxmox_csi_ca_secret" {
+  yaml_body = <<-YAML
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: lab-ca
+      namespace: proxmox-csi
+    type: Opaque
+    data:
+      ca.crt: ${base64encode(trimspace(local.ca_cert_pem))}
+  YAML
+
+  depends_on = [kubectl_manifest.proxmox_csi_namespace]
+}
+
 # Deploy Proxmox CSI driver using Helm
 resource "helm_release" "proxmox_csi" {
   chart            = "proxmox-csi-plugin"
   name             = "proxmox-csi"
   namespace        = "proxmox-csi"
-  repository       = "oci://ghcr.io/sergelogvinov/charts"
+  repository       = "oci://${local.harbor_hostname}/ghcr-proxy/sergelogvinov/charts"
   values = [
     file("${path.module}/proxmox-csi/values.yaml")
   ]
   set = [
     {
       name  = "config.clusters[0].token_secret"
-      value = proxmox_virtual_environment_user_token.csi.value
+      value = split("=", proxmox_virtual_environment_user_token.csi.value)[1]
     },
     {
       name  = "config.clusters[0].token_id"
@@ -77,20 +94,20 @@ resource "helm_release" "proxmox_csi" {
     },
     {
       name  = "config.clusters[0].url"
-      value = format("https://%s:8006/api2/json", var.proxmox_host)
+      value = format("https://%s:8006/api2/json", local.proxmox_host)
     },
     {
       name  = "config.clusters[0].region"
-      value = var.region
+      value = local.region
     },
     {
       name  = "storageClass[0].storage"
-      value = var.k8s_datastore
-    },
-
+      value = local.k8s_datastore
+    }
   ]
 
   depends_on = [
-    kubectl_manifest.proxmox_csi_namespace
+    kubectl_manifest.proxmox_csi_namespace,
+    kubectl_manifest.proxmox_csi_ca_secret,
   ]
 }

@@ -1,19 +1,19 @@
 resource "null_resource" "window_set_hosts" {
   triggers = {
-    proxmox_host         = var.proxmox_host
-    pve_nodes            = join(",", var.pve_nodes)
-    pve_ips              = join(",", var.pve_ips)
-    harbor_hostname      = var.harbor_hostname
-    harbor_ip            = var.harbor_ip
+    proxmox_host    = var.proxmox_host
+    pve_nodes       = join(",", var.pve_nodes)
+    pve_ips         = join(",", var.pve_ips)
+    harbor_hostname = var.harbor_hostname
+    harbor_ip       = var.harbor_ip
     # rke2_nodes           = join(",", var.rke2_node_names)
     # rke2_ips             = join(",", var.rke2_node_ips)
     talos_control_plane_names = join(",", var.talos_control_plane_names)
     talos_control_plane_ips   = join(",", var.talos_control_plane_ips)
-    argocd_hostname      = var.argocd_hostname
-    argocd_grpc_hostname = var.argocd_grpc_hostname
-    vault_hostname       = var.vault_hostname
-    ingress_ip           = var.ingress_ip
-    domain               = var.domain
+    argocd_hostname           = var.argocd_hostname
+    argocd_grpc_hostname      = var.argocd_grpc_hostname
+    vault_hostname            = var.vault_hostname
+    ingress_ip                = var.ingress_ip
+    domain                    = var.domain
   }
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]

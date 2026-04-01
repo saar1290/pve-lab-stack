@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     proxmox = {
-      source  = "bpg/proxmox"
+      source = "bpg/proxmox"
     }
     kubectl = {
       source  = "gavinbunney/kubectl"
@@ -11,16 +11,16 @@ terraform {
 }
 
 provider "proxmox" {
-  endpoint = "https://${var.proxmox_host}:8006/"
+  endpoint = "https://${local.proxmox_host}:8006/"
   insecure = true
   ssh {
     agent       = false
     username    = "root"
     private_key = file("~/.ssh/id_ed25519")
     node {
-      address = var.pve_ips[0]
+      address = local.pve_ips[0]
       port    = 22
-      name    = var.pve_nodes[0]
+      name    = local.pve_nodes[0]
     }
   }
 }

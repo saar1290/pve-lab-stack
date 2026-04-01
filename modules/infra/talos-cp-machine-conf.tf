@@ -10,7 +10,7 @@ data "talos_machine_configuration" "controlplane" {
   machine_type     = "controlplane"
   machine_secrets  = talos_machine_secrets.talos_secrets.machine_secrets
 
-  config_patches = [
+  config_patches = concat([
     # Add the HAProxy to the SAN certificate so that `talosctl --insecure` can connect to the API during bootstrap on the VIP IP.
     yamlencode({
       machine = {
@@ -33,7 +33,7 @@ data "talos_machine_configuration" "controlplane" {
       apiVersion = "v1alpha1"
       kind       = "HostnameConfig"
       auto       = "off"
-      hostname   = "${var.talos_control_plane_names[count.index]}"
+      hostname   = "${var.talos_control_plane_names[count.index]}.${var.domain}"
     }),
 
     # LinkConfig CRD — static IPv4 address and default route.
@@ -54,18 +54,49 @@ data "talos_machine_configuration" "controlplane" {
       kind        = "ResolverConfig"
       nameservers = var.talos_resolver_nameservers != null ? [for ns in var.talos_resolver_nameservers : { address = ns }] : []
     }),
-    
+
     # Node labels for cluster bootstrapping and scheduling.
     yamlencode({
       machine = {
         nodeLabels = {
           "node-role.kubernetes.io/control-plane" = "true"
-          "topology.kubernetes.io/region"          = "${var.region}"
-          "topology.kubernetes.io/zone"            = "${var.region}-zone1"
+          "topology.kubernetes.io/region"         = "${var.region}"
+          "topology.kubernetes.io/zone"           = var.pve_nodes[count.index % length(var.pve_nodes)]
         }
       }
     }),
-  ]
+
+    # Add trusted CA certs from the infra stage, so that the control plane can pull images from the private registry during bootstrap without additional config.
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "RegistryTLSConfig"
+      name       = "${var.harbor_hostname}"
+      ca         = <<EOT
+${tls_self_signed_cert.ca_cert.cert_pem}
+      EOT
+    }),
+
+    # Add Harbor authentication config to pull images from the private registry if authentication is enabled.
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "RegistryAuthConfig"
+      name       = "${var.harbor_hostname}"
+      username   = "admin"
+      password   = "${random_password.admin_password.result}"
+    }),
+    ],
+
+    # Add registry mirror config to pull images from the private registry.
+    [for registry in var.remote_repositories[*] : yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "RegistryMirrorConfig"
+      name       = "${registry.name}"
+      endpoints = [{
+        url          = "https://${var.harbor_hostname}/v2/${registry.project_name}"
+        overridePath = true
+      }]
+    })]
+  )
 
   depends_on = [proxmox_virtual_environment_vm.talos_control_plane_vm]
 }

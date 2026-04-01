@@ -12,11 +12,11 @@ resource "helm_release" "vault" {
   set = [
     {
       name  = "server.ingress.hosts[0].host"
-      value = var.vault_hostname
+      value = local.vault_hostname
     },
     {
       name  = "server.ingress.tls[0].hosts[0]"
-      value = var.vault_hostname
+      value = local.vault_hostname
     },
     {
       name  = "server.ingress.tls[0].secretName"
@@ -45,7 +45,7 @@ resource "helm_release" "vault" {
   ]
 
   depends_on = [
-    kind_cluster.default,
-    helm_release.cert_manager
+    helm_release.cert_manager,
+    helm_release.proxmox_csi
   ]
 }
