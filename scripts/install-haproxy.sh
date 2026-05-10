@@ -32,9 +32,11 @@ defaults
     mode tcp
     option tcplog
     option dontlognull
-    timeout connect 5s
-    timeout client 30s
-    timeout server 30s
+    timeout connect 10s
+    timeout client 10m
+    timeout server 10m
+    timeout tunnel 1h
+    timeout queue  30s
 
 # ---- Kubernetes API (port 6443) ----
 frontend k8s_api
@@ -49,7 +51,7 @@ HAPROXYCFG
 i=1
 for IP in "${IPS[@]}"; do
     IP=$(echo "$IP" | tr -d ' ')
-    echo "    server talos-node${i} ${IP}:6443 check inter 5s fall 3 rise 2" >> "$CFG"
+    echo "    server talos-node${i} ${IP}:6443 check inter 2s fall 3 rise 2" >> "$CFG"
     i=$((i+1))
 done
 
@@ -68,7 +70,7 @@ HAPROXYCFG
 i=1
 for IP in "${IPS[@]}"; do
     IP=$(echo "$IP" | tr -d ' ')
-    echo "    server talos-node${i} ${IP}:50000 check inter 5s fall 3 rise 2" >> "$CFG"
+    echo "    server talos-node${i} ${IP}:50000 check inter 2s fall 3 rise 2" >> "$CFG"
     i=$((i+1))
 done
 
