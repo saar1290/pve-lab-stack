@@ -24,7 +24,6 @@ module "infra" {
 
   # VM datastores
   image_datastore      = "shared-fs"
-  cloud_init_datastore = "shared-fs"
   vm_datastore         = "k8s-storage"
 
   # Ubuntu cloud image
@@ -80,6 +79,7 @@ module "infra" {
   talos_worker_cpu_cores        = 4
   talos_worker_memory           = 8192
   talos_worker_disk_size        = 100
+
   # Pre-populated into /etc/hosts on all VMs so services are resolvable before DNS is ready
   ingress_ip           = "10.0.0.200"
   argocd_hostname      = "argocd.lab.local"

@@ -1,5 +1,5 @@
-# 🚀 Ultimate Proxmox VE 9.1.1 & RKE2 Lab Guide
-### High-Performance Nested Cluster: VMware Workstation ➔ Proxmox ➔ Kubernetes
+# 🚀 Ultimate Proxmox VE 9.1.1 & Talos Lab Guide
+### High-Performance Nested Cluster: Hyper-V ➔ Proxmox ➔ Kubernetes (Talos)
 **Optimized for:** Intel Ultra 9 285K | 96GB RAM | 5GbE Networking | Host CIDR: 10.0.0.0/24
 
 ---
@@ -154,25 +154,23 @@ the first-boot phase is done. If the file doesn't exist after SSH access, the sc
 
 ---
 
-## � Phase 2.1: Configure Local Hosts File
-Before setting up SSH, it's highly recommended to add the Proxmox nodes to your local machine's `hosts` file. This allows you to connect using friendly names (like `pve-node1`) instead of IP addresses.
 
-### For Windows Hosts
-Open PowerShell as an **Administrator** and run the following commands to append the entries:
-```powershell
-$hostsPath = "$env:windir\System32\drivers\etc\hosts"
-Add-Content -Path $hostsPath -Value "10.0.0.100`tpve-node1"
-Add-Content -Path $hostsPath -Value "10.0.0.101`tpve-node2"
-Add-Content -Path $hostsPath -Value "10.0.0.102`tpve-node3"
-```
+## 📸 Phase 2.1: Local Hosts File
 
-### For macOS & Linux Hosts
-Open a terminal and use `sudo` to append the entries to your `/etc/hosts` file:
-```bash
-echo "10.0.0.100 pve-node1" | sudo tee -a /etc/hosts
-echo "10.0.0.101 pve-node2" | sudo tee -a /etc/hosts
-echo "10.0.0.102 pve-node3" | sudo tee -a /etc/hosts
-```
+> **Fully automated — no manual steps required.**
+>
+> The Stage 1 Terraform infra apply runs `scripts/add-hosts.ps1` as a provisioner, which automatically adds all lab hostnames to your local `C:\Windows\System32\drivers\etc\hosts` file:
+>
+> - `pve-node1.lab.local`, `pve-node1`
+> - `pve-node2.lab.local`, `pve-node2`
+> - `pve-node3.lab.local`, `pve-node3`
+> - `harbor.lab.local`
+> - `talos-node1`, `talos-node2`, `talos-node3`
+> - `talos-worker1`, `talos-worker2`, `talos-worker3`
+> - `argocd.lab.local`, `argocd-grpc.lab.local`
+> - `vault.lab.local`
+>
+> The script is idempotent — re-running Terraform will skip entries that already exist.
 
 ---
 
@@ -223,46 +221,7 @@ $env:PROXMOX_VE_PASSWORD = "your-root-password"
 
 > The SSH key at `~/.ssh/id_ed25519` must be the same key that was embedded in the AIS answer files (or copied to the nodes during manual install). The Terraform provider uses it for SSH-based file uploads and `remote-exec` provisioners.
 
-Proceed to the [RKE2 & Kubernetes Deployment Guide](./RKE2-setup.md) to run the two-stage Terraform apply.
-
-**5. Set Terraform Environment Variable:**
-To use the token, set it as a persistent environment variable. This is more secure than hardcoding it in your `.tf` files.
-
-**On Windows (PowerShell):**
-Open a new PowerShell terminal and run the following command, replacing the example token with your own. This sets the variable permanently for your user account.
-```powershell copy
-[System.Environment]::SetEnvironmentVariable("PROXMOX_VE_API_TOKEN", "terraform@pve!terraform-token=2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d", "User")
-```
-**IMPORTANT:** You must **restart your terminal or VS Code** for this change to take effect.
-
-To verify the variable was set, open a **new** PowerShell terminal and run:
-```powershell copy
-echo $env:PROXMOX_VE_API_TOKEN
-```
-You should see your token printed to the console.
-
-**On macOS & Linux:**
-```bash copy
-export PROXMOX_VE_API_TOKEN="terraform@pve!terraform-token=2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"
-```
-
-Your Terraform provider configuration in a `main.tf` or `provider.tf` file can then be as simple as this:
-```terraform
-provider "proxmox" {
-  endpoint  = "https://${var.proxmox_host}:8006/"
-  ssh {
-    agent = false
-    username = "root"
-    private_key = file("~/.ssh/id_ed25519")
-    node {
-      address = "10.0.0.100"
-      port = 22
-      name = "pve-node1"
-    }
-  }
-}
-```
-Terraform will automatically pick up the token from the environment variable.
+Proceed to the [Talos & Kubernetes Deployment Guide](./Talos-K8s-setup.md) to run the two-stage Terraform apply.
 
 ---
 
@@ -478,7 +437,7 @@ CephFS provides a POSIX-compliant filesystem that can be mounted by multiple hos
 ## Next Steps: Kubernetes Setup
 With the Proxmox VE cluster and Ceph shared storage fully configured, the infrastructure is now ready for a Kubernetes deployment.
 
-Please proceed to the [RKE2 & Kubernetes Deployment Guide](./RKE2-setup.md) for instructions on running the two-stage Terraform apply that deploys RKE2, the full Kubernetes ecosystem, and all supporting services.
+Please proceed to the [Talos & Kubernetes Deployment Guide](./Talos-K8s-setup.md) for instructions on running the two-stage Terraform apply that provisions the Talos cluster, the full Kubernetes ecosystem, and all supporting services.
 
 ---
 

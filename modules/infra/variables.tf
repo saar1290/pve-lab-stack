@@ -65,11 +65,6 @@ variable "image_datastore" {
   type        = string
 }
 
-variable "cloud_init_datastore" {
-  description = "The Proxmox VE datastore to store the cloud-init user data file"
-  type        = string
-}
-
 variable "vm_datastore" {
   description = "The Proxmox VE datastore to store the VM disk"
   type        = string

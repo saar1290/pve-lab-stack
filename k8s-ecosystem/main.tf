@@ -1,10 +1,10 @@
-# Stage 2: K8s ecosystem
-# Run AFTER pve-lab-stack (infra stage) is fully applied and RKE2 post-provisioning
-# components (coredns, metrics-server, nginx, etc.) are ready.
+# Stage 2: K8s Ecosystem
+# Run AFTER pve-lab-stack (infra stage) is fully applied and Talos post-provisioning
+# components are ready.
 #
 # CA credentials are read from the infra state file — no manual copy needed.
-module "k8s" {
-  source = "../modules/apps"
+module "k8s_ecosystem" {
+  source = "../modules/k8s-ecosystem"
 
   # Networking
   kube_vip_version                = "v1.0.4"
@@ -21,4 +21,7 @@ module "k8s" {
 
   # Vault
   vault_version = "0.32.0"
+  
+  # Secrets Store CSI Driver
+  secrets_store_csi_driver_version = "1.5.6"
 }

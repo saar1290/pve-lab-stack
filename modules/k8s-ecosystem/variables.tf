@@ -58,3 +58,8 @@ variable "vault_version" {
   description = "Vault Helm chart version"
   type        = string
 }
+
+variable "secrets_store_csi_driver_version" {
+  description = "Secrets Store CSI Driver Helm chart version"
+  type        = string
+}

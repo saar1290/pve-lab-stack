@@ -5,7 +5,7 @@ function Write-Doing { param($msg) Write-Host "  --> $msg" -ForegroundColor Dark
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor DarkGray
-Write-Host "   kubectl Toolchain Setup" -ForegroundColor White
+Write-Host "   Lab Tools Setup" -ForegroundColor White
 Write-Host "========================================" -ForegroundColor DarkGray
 Write-Host ""
 
@@ -32,6 +32,21 @@ if (!(Get-Command choco -ErrorAction SilentlyContinue)) {
 } else {
     Write-Ok "Chocolatey is already installed."
 }
+
+# -- jq ---------------------------------------------------------------------
+Write-Step "Installing/upgrading jq..."
+choco install jq -y
+Write-Ok "jq ready."
+
+# -- base64 ------------------------------------------------------------------
+Write-Step "Installing/upgrading base64..."
+choco install base64 -y
+Write-Ok "base64 ready."
+
+# -- vault CLI ---------------------------------------------------------------
+Write-Step "Installing/upgrading vault CLI..."
+choco install vault -y
+Write-Ok "vault ready."
 
 # -- kubectl: install or upgrade ---------------------------------------------
 Write-Step "Checking kubectl..."

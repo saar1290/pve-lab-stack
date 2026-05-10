@@ -33,6 +33,10 @@ resource "helm_release" "argocd" {
     {
       name = "redis-ha.haProxy.image.repository"
       value = "${local.harbor_hostname}/ecr-proxy/docker/library/haproxy"
+    },
+    {
+      name = "configs.cm.oidc.config.issuer"
+      value = "https://${local.vault_hostname}/v1/identity/oidc/provider/vault"
     }
   ]
   depends_on = [
