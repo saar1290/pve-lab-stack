@@ -11,16 +11,16 @@ autoinstall:
   network:
     version: 2
     ethernets:
-      any-nic:
+      default:
         match:
           name: "e*"
         dhcp4: false
         addresses:
-          - "${ip_address}/24"
-        gateway4: "${gateway}"
+          - ${ip_address}/24
+        gateway4: ${gateway}
         nameservers:
           addresses:
-            - "${dns}"
+            - ${dns}
   ssh:
     install-server: true
     allow-pw: false
@@ -59,8 +59,8 @@ autoinstall:
           install -m 0755 -d /etc/apt/keyrings
           curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
           chmod a+r /etc/apt/keyrings/docker.gpg
-          UBUNTU_CODENAME=$$(. /etc/os-release; echo "$${VERSION_CODENAME}")
-          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $${UBUNTU_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
+          UBUNTU_CODENAME=$(. /etc/os-release; echo "$VERSION_CODENAME")
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $UBUNTU_CODENAME stable" > /etc/apt/sources.list.d/docker.list
           apt-get update -qq
           apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
           systemctl enable --now docker
@@ -68,13 +68,13 @@ autoinstall:
           KIND_VERSION="${kind_version}"
           CLUSTERCTL_VERSION="${clusterctl_version}"
           HELM_VERSION="${helm_version}"
-          curl -Lo /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$${KIND_VERSION}/kind-linux-amd64"
+          curl -Lo /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$KIND_VERSION/kind-linux-amd64"
           chmod +x /usr/local/bin/kind
-          curl -Lo /usr/local/bin/kubectl "https://dl.k8s.io/release/$$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          curl -Lo /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
           chmod +x /usr/local/bin/kubectl
-          curl -Lo /usr/local/bin/clusterctl "https://github.com/kubernetes-sigs/cluster-api/releases/download/$${CLUSTERCTL_VERSION}/clusterctl-linux-amd64"
+          curl -Lo /usr/local/bin/clusterctl "https://github.com/kubernetes-sigs/cluster-api/releases/download/$CLUSTERCTL_VERSION/clusterctl-linux-amd64"
           chmod +x /usr/local/bin/clusterctl
-          curl -fsSL -o /tmp/helm.tar.gz "https://get.helm.sh/helm-$${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -fsSL -o /tmp/helm.tar.gz "https://get.helm.sh/helm-$HELM_VERSION-linux-amd64.tar.gz"
           tar -C /tmp -xzf /tmp/helm.tar.gz
           install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
           rm -rf /tmp/linux-amd64 /tmp/helm.tar.gz
