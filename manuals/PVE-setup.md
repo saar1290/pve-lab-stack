@@ -1,4 +1,4 @@
-# 🚀 Ultimate Proxmox VE 9.1.1 & Talos Lab Guide
+# 🚀 Ultimate Proxmox VE & Talos Lab Guide
 ### High-Performance Nested Cluster: Hyper-V ➔ Proxmox ➔ Kubernetes (Talos)
 **Optimized for:** Intel Ultra 9 285K | 96GB RAM | 5GbE Networking | Host CIDR: 10.0.0.0/24
 
@@ -97,7 +97,19 @@ The Proxmox Auto Install Assistant (`proxmox-auto-install-assistant`) injects an
 
 ```bash
 # From the pve-lab-stack/ directory
-bash scripts/generate-ais-image.sh
+bash scripts/generate-ais-image.sh 9.1-1
+```
+
+`generate-ais-image.sh` now requires the Proxmox version as a positional argument.
+
+Examples:
+
+```bash
+# Known-stable nested Hyper-V path
+bash scripts/generate-ais-image.sh 9.1-1
+
+# Newer release (use with Hyper-V generation guidance below)
+bash scripts/generate-ais-image.sh 9.2-1
 ```
 
 The script will:
@@ -114,7 +126,12 @@ Open PowerShell as an **Administrator** from the `pve-lab-stack/` directory:
 .\scripts\create-pve-nodes.ps1
 ```
 
-> Before running, verify the path variables at the top of the script (`$vmPath`, `$vmCephPath`, `$aisImageDir`, `$switchName`) match your environment.
+Before running, verify these variables at the top of `scripts/create-pve-nodes.ps1`:
+- `$proxmoxVersion` must match the version used when generating AIS ISOs.
+- `$vmGeneration` controls Hyper-V generation:
+    - `2` for UEFI Gen2 (recommended for Proxmox 9.1 in this lab).
+    - `1` for compatibility when Proxmox 9.2 installer media is not detected on Gen2.
+- Paths and switch names: `$vmPath`, `$vmCephPath`, `$aisImageDir`, `$switchName`.
 
 #### Step 3 — Boot and wait
 
@@ -198,7 +215,16 @@ ssh root@pve-node<#>
 
 ## 🛠️ Phase 2.4: Cluster Formation & Optimization
 *   **Create Cluster:** Node 1 UI > `Datacenter` > `Cluster` > `Create Cluster` (Name: `PROX-LAB`).
-*   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste Info.
+*   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste the info and pve password.
+
+---
+
+## 🗄️ Phase 3 (Optional): Proxmox Shared Storage (Ceph)
+
+Manual shared-storage configuration has moved to the manual installer supplement.
+
+- **Manual install users:** Follow [Manual Install Supplement → Step 7: Proxmox Shared Storage (Ceph)](./PVE-manual-install.md#step-7--proxmox-shared-storage-ceph).
+- **AIS / Terraform-driven users:** Skip this phase unless you want to inspect or manage Ceph manually from the Proxmox UI.
 
 ---
 
@@ -216,232 +242,30 @@ The provider requires:
 Export the password before running Terraform (or add it to your shell profile):
 
 ```powershell
+[System.Environment]::SetEnvironmentVariable("PROXMOX_VE_PASSWORD", "your-root-password", "User")
 $env:PROXMOX_VE_PASSWORD = "your-root-password"
+[System.Environment]::SetEnvironmentVariable("TF_VAR_proxmox_root_password", "your-root-password", "User")
+$env:TF_VAR_proxmox_root_password = "your-root-password"
 ```
+
+The first line makes it permanent for future terminals, and the second line makes it available immediately in the current terminal.
 
 > The SSH key at `~/.ssh/id_ed25519` must be the same key that was embedded in the AIS answer files (or copied to the nodes during manual install). The Terraform provider uses it for SSH-based file uploads and `remote-exec` provisioners.
 
-Proceed to the [Talos & Kubernetes Deployment Guide](./Talos-K8s-setup.md) to run the two-stage Terraform apply.
+This is the final mandatory phase of this setup guide.
 
----
-
-##  Phase 3: Proxmox Shared Storage (Ceph)
-Ceph provides a resilient, distributed storage backend directly within Proxmox, ideal for live migrations and high availability.
-
-### 1. Install Ceph
-
-> ⚠️ **Important:** The `Datacenter -> Ceph` wizard only installs Ceph on the node you are currently logged into. You must repeat the install step individually on each node.
-
-**On each node (pve-node1, pve-node2, pve-node3):**
-1.  In the left tree, select the **node** (not Datacenter).
-2.  Go to `Node` -> `Ceph`.
-3.  Click `Install Ceph`.
-4.  In the installation wizard:
-    - **Version:** Choose `Squid`.
-    - **Repository:** Select `No-Subscription` (not Enterprise).
-5.  Wait for the installation to complete, then repeat on the next node.
-
-#### Post-install Network Configuration (first node only)
-
-After Ceph is installed on **pve-node1**, the wizard continues to network configuration. Fill in the following:
-
-| Field | Value |
-|:---|:---|
-| **Public Network (CIDR)** | Select `10.0.0.0/24` from the dropdown (this is the pve-node1 NIC CIDR) |
-| **Cluster Network (CIDR)** | Select the same `10.0.0.0/24` from the dropdown (or a dedicated cluster network if you have one) |
-
-> This step auto-populates the `public network` and `cluster network` settings in `/etc/ceph/ceph.conf` across all clustered nodes, so you don't have to configure it manually on each one.
-
-### 2. Create Monitors and Managers
-1.  In the `Ceph` tab for each node, create a `Monitor`.
-2.  In the `Ceph` tab for each node, create a `Manager`.
-3.  Your Ceph status should eventually show `HEALTH_OK`.
-
-### 3. Create OSDs (Object Storage Daemons)
-The Proxmox GUI is designed to take a whole, empty disk and automatically partition and manage it as an OSD.
-
-> **💡 Disk Layout in This Lab**
->
-> Hyper-V presents all disks as SCSI regardless of the physical disk type. The actual disk assignment in this setup is:
->
-> | Device | Physical type | Role |
-> |:---|:---|:---|
-> | `/dev/sda` | NVMe SSD (PVE OS disk) | WAL + DB (fast metadata) |
-> | `/dev/sdb` | QLC SSD (Samsung 860 QVO) | OSD data disk |
->
-> The PVE OS disk (`/dev/sda`) is NVMe under the hood and is the fastest device available — ideal for hosting the WAL and DB. We carve out a small partition from its free space for this purpose.
-
-#### 3.1. Attach and Prepare the OSD Disk
-For each of the three Proxmox nodes:
-1.  **Attach a new disk** to the VM in your hypervisor (e.g., VMware Workstation). Set its type to **SCSI**. Do not partition or format it.
-2.  In the VM's BIOS/UEFI settings, ensure the **OS disk is the primary boot device**, not the new empty SCSI disk.
-3.  Power on the VM.
-4.  In the Proxmox Web UI, navigate to the `Node` -> `Disks` tab. The new disk appears as an unused device (`/dev/sdb`).
-
-#### 3.2. Set the I/O Scheduler *(Manual install only)*
-
-> **AIS users:** The first-boot script already configured the I/O scheduler. Skip to [3.3](#33-create-the-osd-with-wal--db-on-the-dedicated-waldb-disk).
->
-> **Manual install users:** See [Manual Install Supplement → Step 5](./PVE-manual-install.md#step-5--io-scheduler-before-creating-ceph-osds), then return here for 3.3.
-
-#### 3.3. Create the OSD with WAL + DB on the dedicated WAL/DB disk
-
-The `create-pve-nodes.ps1` script already creates a dedicated **48 GiB WAL/DB disk** (`/dev/sdc`) on each VM alongside the OS disk (`/dev/sda`) and Ceph data disk (`/dev/sdb`). You just need to partition it before creating the OSD.
-
-**Step 1 — Create WAL and DB partitions on `/dev/sdc`**
-
-> **AIS users:** The first-boot script already created `/dev/sdc1` (WAL, 4 GiB) and `/dev/sdc2` (DB, 40 GiB). Skip straight to Step 2.
->
-> **Manual install users:** See [Manual Install Supplement → Step 6](./PVE-manual-install.md#step-6--waldb-partitioning-before-creating-ceph-osds), then return here.
-
-**Step 2 — Create the OSD via the GUI**
-
-1. In the left tree, select the **node**.
-2. Go to `Node` → `Ceph` → `OSD` → click **Create OSD**.
-3. In the dialog:
-   - **OSD Disk:** select `/dev/sdb` (the QLC SSD data disk)
-   - **DB Disk:** select `/dev/sdc2` (the DB partition just created)
-   - **WAL Disk:** select `/dev/sdc1` (the WAL partition just created)
-4. Click **Create**.
-
-Repeat Steps 1 and 2 on each node.
-
-> **💡 Why separate WAL + DB disks?**
-> BlueStore splits OSD metadata into two latency-sensitive components:
-> - **WAL (Write-Ahead Log):** Crash-consistency journal for small random writes — needs very low latency, tiny capacity (~1 GiB).
-> - **DB (RocksDB metadata store):** Stores object placement, checksums, and allocation maps — every read and write touches it. Ideal size is ~4% of OSD capacity.
->
-> On QLC SSDs (e.g., Samsung 860/870 QVO), co-locating WAL+DB with the data causes severe write contention. Placing them on `/dev/sda` (the faster NVMe OS disk) avoids this.
-
-After creating all three OSDs, set the correct **device class** so Ceph knows the OSD data disks are `ssd` (not `hdd`). Ceph auto-detects this for NVMe but may misclassify SCSI-presented SSDs:
-
-```bash
-# Run once from any node after all OSDs are up
-# List OSDs and their current class
-ceph osd tree
-
-# If class shows 'hdd' instead of 'ssd', fix it:
-ceph osd crush rm-device-class osd.<id>
-ceph osd crush set-device-class ssd osd.<id>
-
-# Verify
-ceph osd tree
-# The 'CLASS' column should show 'ssd' for all OSD disks
-```
-
-Repeat for all three nodes.
-
-#### 3.5. Tune BlueStore Cache
-Increase the RAM BlueStore allocates for its metadata cache. The default is too low for SSDs. Run on each node **after** OSDs are created:
-
-```bash
-ceph config set osd bluestore_cache_size_ssd 3221225472   # 3 GiB per OSD
-ceph config set osd bluestore_cache_meta_ratio 0.4
-ceph config set osd bluestore_cache_kv_ratio 0.4
-
-# Restart OSDs to apply (one at a time to avoid data unavailability)
-systemctl restart ceph-osd@<osd-id>
-```
-
-To find your OSD IDs:
-```bash
-ceph osd ls
-```
-
-#### 3.6. Verify OSD Performance
-After creating OSDs, check commit latency. Values above 50ms indicate a storage performance problem:
-```bash
-ceph osd perf
-# Look at the 'commit_latency_ms' column — should be < 20ms ideally
-```
-
-You can also run a quick raw disk benchmark directly on the OSD data path:
-```bash
-# Install fio if not present
-apt-get install -y fio
-
-# Replace /var/lib/ceph/osd/ceph-0 with your OSD mount path
-fio --rw=write --ioengine=sync --fdatasync=1 \
-    --directory=/var/lib/ceph/osd/ceph-0 \
-    --size=100m --bs=2300 --name=etcd-ceph-test
-```
-
-> **Reading the output — where to look:**
->
-> Ignore the `write: IOPS=...` and `BW=...` lines — those are raw throughput, not the relevant metric.
->
-> The number that matters is under **`fsync/fdatasync/sync_file_range` → `sync`**:
-> ```
-> sync (nsec): avg=73.42
-> 99.99th = 6688 nsec ≈ 0.007 ms   ← this is what Ceph and etcd actually wait on
-> ```
-> | Result | Meaning |
-> |:---|:---|
-> | `avg sync < 2 ms` | Ideal — NVMe or fast SSD |
-> | `avg sync 2–10 ms` | Acceptable for a lab |
-> | `avg sync > 10 ms` | Problem — Ceph and etcd will see timeouts |
-
-### 4. Create Ceph Pool
-
-Before creating a pool, it's important to determine the correct number of Placement Groups (PGs). This is a critical setting for Ceph's performance and data distribution.
-
-#### 4.1. Calculate Placement Groups (PGs)
-The official formula for a starting number of PGs is:
-
-`(Total Number of OSDs * 100) / Replica Size`
-
-The result should then be rounded up to the nearest power of 2 (e.g., 16, 32, 64, 128, 256).
-
-**For your 3-OSD lab cluster:**
-*   `(3 OSDs * 100) / 3 replicas = 100`
-*   The nearest power of 2 greater than or equal to 100 is **128**.
-
-However, for very small clusters (fewer than 5 OSDs), the official Ceph documentation recommends starting with a lower value like **32** or **64** to conserve resources. We will use **32** for this lab setup. As you add more OSDs in the future, you can increase this value.
-
-#### 4.2. Create the Pool
-1.  **Navigate:** Go to a `Node` -> `Ceph` -> `Pools` and click `Create`.
-2.  **Fill in the details:**
-    -   **Name:** `k8s-storage`
-    -   **Placement Groups:** `32` (Our calculated value for a small lab)
-    -   **Size:** `3` / **Min. Size:** `2`
-    -   Click `Create`.
-
-#### 4.3. Add the Pool as RBD Storage
-RBD stands for **RADOS Block Device**. This is the service within Ceph that provides reliable, distributed, and high-performance block storage volumes—essentially, virtual hard disks. By adding your Ceph pool as an RBD storage provider in Proxmox, you are making it available as a backend where you can create and store VM and container disk images.
-
-1.  **Navigate:** Go to `Datacenter` -> `Storage` and click `Add: RBD`.
-2.  **Fill in the details:**
-    -   **ID:** `k8s-vm-disks` (A friendly name for this storage in Proxmox)
-    -   **Pool:** `k8s-storage`
-    -   **Content:** `Disk image`
-    -   Click `Add`.
-
-### 5. Create CephFS
-CephFS provides a POSIX-compliant filesystem that can be mounted by multiple hosts simultaneously. This is useful for shared storage that isn't block-based, like for container shared volumes or general file storage.
-
-1.  **Create Metadata Servers (MDS):**
-    CephFS requires at least one Metadata Server.
-    -   Navigate to a `Node` -> `Ceph` -> `CephFS`.
-    -   Click `Create`.
-    -   A new `shared-fs` filesystem will be created, and an MDS will be started on the current node.
-
-2.  **Add CephFS Storage to Proxmox:**
-    -   Navigate to `Datacenter` -> `Storage` -> `Add: CephFS`.
-    -   **ID:** `shared-fs` (A friendly name)
-    -   **Ceph FS:** `shared-fs`
-    -   **Content:** Select all content types (`Backup`, `ISO image`, `Container template`, `Snippets`, `Import`).
-    -   Click `Add`.
+The remaining phases in this document are optional operational references.
 
 ---
 
 ## Next Steps: Kubernetes Setup
-With the Proxmox VE cluster and Ceph shared storage fully configured, the infrastructure is now ready for a Kubernetes deployment.
+With the Proxmox VE cluster configured through Phase 2.5, the infrastructure is ready for a Kubernetes deployment.
 
 Please proceed to the [Talos & Kubernetes Deployment Guide](./Talos-K8s-setup.md) for instructions on running the two-stage Terraform apply that provisions the Talos cluster, the full Kubernetes ecosystem, and all supporting services.
 
 ---
 
-## 🧹 Phase 4: pve Cluster Cleanup
+## 🧹 Phase 4 (Optional): pve Cluster Cleanup
 If you need to reset or troubleshoot a broken pve cluster, these commands will force-remove the cluster configuration from a node, allowing it to be re-initialized.
 
 **Run these commands on the node you want to remove from the cluster:**
@@ -456,7 +280,7 @@ systemctl start pve-cluster
 
 ---
 
-## 🩺 Appendix A: Ceph Troubleshooting
+## 🩺 Phase 5 (Optional): Ceph Troubleshooting
 
 ### Problem: `HEALTH_WARN` with "pgs inactive"
 After creating your first pool, it's common to see a health warning like `Reduced data availability: XXX pgs inactive`. This happens because the pool requires a minimum number of OSDs to be active (defined by `min_size`, default is 2), and there aren't enough OSDs available yet to meet this requirement.
