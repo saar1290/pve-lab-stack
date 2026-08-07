@@ -1,6 +1,6 @@
 # Download Harbor installer
-resource "null_resource" "harbor_download" {
-  triggers = {
+resource "terraform_data" "harbor_download" {
+  triggers_replace = {
     harbor_version          = var.harbor_version
     harbor_installation_dir = local.harbor_installation_dir
   }
@@ -9,29 +9,29 @@ resource "null_resource" "harbor_download" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/download-harbor.sh"
+    source      = "${path.root}/../scripts/harbor/download-harbor.sh"
     destination = "/tmp/download-harbor.sh"
   }
   provisioner "remote-exec" {
     inline = [
       "chmod +x /tmp/download-harbor.sh",
       "dos2unix /tmp/download-harbor.sh",
-      "/tmp/download-harbor.sh ${self.triggers.harbor_version} ${self.triggers.harbor_installation_dir}"
+      "/tmp/download-harbor.sh ${self.triggers_replace.harbor_version} ${self.triggers_replace.harbor_installation_dir}"
     ]
   }
   lifecycle {
     replace_triggered_by = [random_password.admin_password]
   }
-  depends_on = [null_resource.write_harbor_certificates_files]
+  depends_on = [terraform_data.write_harbor_certificates_files]
 }
 
 # Install Harbor
-resource "null_resource" "harbor_install" {
-  triggers = {
+resource "terraform_data" "harbor_install" {
+  triggers_replace = {
     harbor_hostname         = var.harbor_hostname
     docker_certs_dir        = local.docker_certs_dir
     harbor_data_location    = local.harbor_data_location
@@ -44,11 +44,11 @@ resource "null_resource" "harbor_install" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/install-harbor.sh"
+    source      = "${path.root}/../scripts/harbor/install-harbor.sh"
     destination = "/tmp/install-harbor.sh"
   }
 
@@ -56,7 +56,7 @@ resource "null_resource" "harbor_install" {
     inline = [
       "chmod +x /tmp/install-harbor.sh",
       "dos2unix /tmp/install-harbor.sh",
-      "sudo /tmp/install-harbor.sh ${self.triggers.harbor_hostname} ${self.triggers.harbor_installation_dir} ${self.triggers.harbor_data_location} ${self.triggers.docker_certs_dir} ${self.triggers.ssl_certs_dir} ${self.triggers.default_admin_password}"
+      "sudo /tmp/install-harbor.sh ${self.triggers_replace.harbor_hostname} ${self.triggers_replace.harbor_installation_dir} ${self.triggers_replace.harbor_data_location} ${self.triggers_replace.docker_certs_dir} ${self.triggers_replace.ssl_certs_dir} ${self.triggers_replace.default_admin_password}"
     ]
   }
 
@@ -64,12 +64,12 @@ resource "null_resource" "harbor_install" {
     replace_triggered_by = [random_password.admin_password]
   }
 
-  depends_on = [null_resource.harbor_download]
+  depends_on = [terraform_data.harbor_download]
 }
 
 # Health check for Harbor
-resource "null_resource" "harbor_health_check" {
-  triggers = {
+resource "terraform_data" "harbor_health_check" {
+  triggers_replace = {
     harbor_hostname = var.harbor_hostname
     admin_password  = local.default_admin_password
   }
@@ -78,11 +78,11 @@ resource "null_resource" "harbor_health_check" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor-health-check.sh"
+    source      = "${path.root}/../scripts/harbor/harbor-health-check.sh"
     destination = "/tmp/harbor-health-check.sh"
   }
 
@@ -90,10 +90,11 @@ resource "null_resource" "harbor_health_check" {
     inline = [
       "chmod +x /tmp/harbor-health-check.sh",
       "dos2unix /tmp/harbor-health-check.sh",
-      "sudo /tmp/harbor-health-check.sh ${self.triggers.harbor_hostname} ${self.triggers.admin_password}"
+      "sudo /tmp/harbor-health-check.sh ${self.triggers_replace.harbor_hostname} ${self.triggers_replace.admin_password}"
     ]
   }
-  depends_on = [null_resource.harbor_set_hostnames]
+
+  depends_on = [terraform_data.harbor_install]
 }
 
 # Generate random password for Harbor admin user
@@ -111,8 +112,8 @@ resource "random_password" "admin_password" {
 }
 
 # Set Harbor admin password
-resource "null_resource" "set_harbor_admin_password" {
-  triggers = {
+resource "terraform_data" "set_harbor_admin_password" {
+  triggers_replace = {
     harbor_hostname    = var.harbor_hostname
     new_admin_password = nonsensitive(random_password.admin_password.result)
     admin_password     = nonsensitive(local.default_admin_password)
@@ -122,11 +123,11 @@ resource "null_resource" "set_harbor_admin_password" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/set-harbor-admin-password.sh"
+    source      = "${path.root}/../scripts/harbor/set-harbor-admin-password.sh"
     destination = "/tmp/set-harbor-admin-password.sh"
   }
 
@@ -134,7 +135,7 @@ resource "null_resource" "set_harbor_admin_password" {
     inline = [
       "chmod +x /tmp/set-harbor-admin-password.sh",
       "dos2unix /tmp/set-harbor-admin-password.sh",
-      "/tmp/set-harbor-admin-password.sh ${self.triggers.harbor_hostname} ${self.triggers.new_admin_password} ${self.triggers.admin_password}"
+      "/tmp/set-harbor-admin-password.sh ${self.triggers_replace.harbor_hostname} ${self.triggers_replace.new_admin_password} ${self.triggers_replace.admin_password}"
     ]
   }
 
@@ -142,11 +143,11 @@ resource "null_resource" "set_harbor_admin_password" {
     replace_triggered_by = [random_password.admin_password]
   }
 
-  depends_on = [null_resource.harbor_health_check]
+  depends_on = [terraform_data.harbor_health_check]
 }
 
-resource "null_resource" "harbor_daemon_setup" {
-  triggers = {
+resource "terraform_data" "harbor_daemon_setup" {
+  triggers_replace = {
     harbor_installation_dir = local.harbor_installation_dir
   }
 
@@ -154,11 +155,11 @@ resource "null_resource" "harbor_daemon_setup" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/install-harbor-service.sh"
+    source      = "${path.root}/../scripts/harbor/install-harbor-service.sh"
     destination = "/tmp/install-harbor-service.sh"
   }
 
@@ -166,9 +167,9 @@ resource "null_resource" "harbor_daemon_setup" {
     inline = [
       "chmod +x /tmp/install-harbor-service.sh",
       "dos2unix /tmp/install-harbor-service.sh",
-      "sudo /tmp/install-harbor-service.sh ${self.triggers.harbor_installation_dir}"
+      "sudo /tmp/install-harbor-service.sh ${self.triggers_replace.harbor_installation_dir}"
     ]
   }
 
-  depends_on = [null_resource.set_harbor_admin_password]
+  depends_on = [terraform_data.set_harbor_admin_password]
 }

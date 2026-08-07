@@ -8,7 +8,7 @@ output "image_datastore" {
 
 output "pve_bootstrap_node" {
   value = module.infra.pve_bootstrap_node
-} 
+}
 
 output "proxmox_host" {
   value = module.infra.proxmox_host
@@ -16,6 +16,10 @@ output "proxmox_host" {
 
 output "proxmox_root_password" {
   value = module.infra.proxmox_root_password
+}
+
+output "proxmox_ssh_private_key" {
+  value = module.infra.proxmox_ssh_private_key
 }
 
 output "pve_nodes" {

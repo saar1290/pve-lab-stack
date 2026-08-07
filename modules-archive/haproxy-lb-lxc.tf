@@ -58,10 +58,10 @@ resource "proxmox_virtual_environment_container" "haproxy_lxc" {
 # Install HAProxy and configure it to load-balance the Talos control plane API
 resource "null_resource" "haproxy_install" {
   triggers = {
-    container_id = proxmox_virtual_environment_container.haproxy_lxc.id
+    container_id              = proxmox_virtual_environment_container.haproxy_lxc.id
     control_plane_dns_pattern = var.capi_control_plane_dns_pattern
-    dns_server_ip          = var.dns_ip
-    control_plane_slots    = length(var.talos_control_plane_names)
+    dns_server_ip             = var.dns_ip
+    control_plane_slots       = length(var.talos_control_plane_names)
   }
 
   connection {

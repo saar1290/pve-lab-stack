@@ -4,5 +4,5 @@ resource "harbor_registry" "docker_proxy" {
   name          = each.value.project_name
   endpoint_url  = each.value.endpoint
 
-  depends_on = [null_resource.set_harbor_admin_password]
+  depends_on = [terraform_data.set_harbor_admin_password]
 }

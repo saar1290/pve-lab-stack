@@ -18,6 +18,10 @@ output "proxmox_root_password" {
   value = var.proxmox_root_password
 }
 
+output "proxmox_ssh_private_key" {
+  value = local.proxmox_ssh_private_key
+}
+
 output "pve_nodes" {
   value = var.pve_nodes
 }

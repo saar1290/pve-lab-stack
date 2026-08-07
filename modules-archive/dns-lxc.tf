@@ -94,7 +94,7 @@ resource "null_resource" "dns_install" {
     inline = [
       "chmod +x /tmp/install-dnsmasq.sh",
       "dos2unix /tmp/install-dnsmasq.sh",
-      "/tmp/install-dnsmasq.sh '${local.dns_records_arg}' '${join(",", [for ip in var.talos_resolver_nameservers : ip if ip != var.dns_ip])}'" 
+      "/tmp/install-dnsmasq.sh '${local.dns_records_arg}' '${join(",", [for ip in var.talos_resolver_nameservers : ip if ip != var.dns_ip])}'"
     ]
   }
 
@@ -109,6 +109,6 @@ resource "tls_private_key" "dns_ssh_key" {
 
 # Write the private key to a file for use in provisioning and later access
 resource "local_file" "dns_lxc_ssh_key" {
-  content         = tls_private_key.dns_ssh_key.private_key_pem
-  filename        = "${local.ssh_keys_dir}/dns_lxc_id_rsa.pem"
+  content  = tls_private_key.dns_ssh_key.private_key_pem
+  filename = "${local.ssh_keys_dir}/dns_lxc_id_rsa.pem"
 }

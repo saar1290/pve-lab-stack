@@ -25,7 +25,7 @@ resource "helm_release" "vault" {
   ]
   set = [
     {
-      name = "injector.certs.caBundle"
+      name  = "injector.certs.caBundle"
       value = base64encode(trimspace(local.ca_cert_pem))
     }
   ]
@@ -81,7 +81,7 @@ resource "kubernetes_role_binding_v1" "vault_init" {
 
 resource "kubernetes_job_v1" "vault_init" {
   metadata {
-    name = "vault-initializer"
+    name      = "vault-initializer"
     namespace = kubectl_manifest.vault_namespace.name
   }
   wait_for_completion = false
@@ -91,7 +91,7 @@ resource "kubernetes_job_v1" "vault_init" {
       spec {
         restart_policy = "Never"
         container {
-          name = "init"
+          name  = "init"
           image = "${local.harbor_hostname}/docker-proxy/bitnami/kubectl:latest"
           command = [
             "sh",
@@ -199,5 +199,5 @@ spec:
         port: 8200
 YAML
 
-depends_on = [ helm_release.vault ]
+  depends_on = [helm_release.vault]
 }

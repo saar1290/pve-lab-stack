@@ -14,7 +14,7 @@ provider "proxmox" {
   ssh {
     agent       = false
     username    = "root"
-    private_key = local.proxmox_ssh_key
+    private_key = local.proxmox_ssh_private_key
     dynamic "node" {
       for_each = zipmap(local.pve_nodes, local.pve_ips)
       content {

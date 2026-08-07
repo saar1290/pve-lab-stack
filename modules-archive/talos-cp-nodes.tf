@@ -4,7 +4,7 @@
 #   count       = length(var.talos_control_plane_names)
 #   node_name = var.pve_nodes[count.index % length(var.pve_nodes)]
 #   name      = var.talos_control_plane_names[count.index]
-  
+
 #   clone = {
 #     source_vm_id = proxmox_virtual_environment_vm.talos_control_plane_vm_template.id  # Template VM ID
 #     full         = true # Perform full clone (not linked)

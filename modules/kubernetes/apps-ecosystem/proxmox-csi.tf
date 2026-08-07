@@ -76,10 +76,10 @@ resource "kubectl_manifest" "proxmox_csi_ca_secret" {
 
 # Deploy Proxmox CSI driver using Helm
 resource "helm_release" "proxmox_csi" {
-  chart            = "proxmox-csi-plugin"
-  name             = "proxmox-csi"
-  namespace        = "proxmox-csi"
-  repository       = "oci://${local.harbor_hostname}/ghcr-proxy/sergelogvinov/charts"
+  chart      = "proxmox-csi-plugin"
+  name       = "proxmox-csi"
+  namespace  = "proxmox-csi"
+  repository = "oci://${local.harbor_hostname}/ghcr-proxy/sergelogvinov/charts"
   values = [
     file("${path.module}/proxmox-csi/values.yaml")
   ]

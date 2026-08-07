@@ -5,7 +5,7 @@ resource "terraform_data" "install_ceph" {
     type        = "ssh"
     user        = "root"
     host        = var.pve_ips[count.index]
-    private_key = local.proxmox_ssh_key
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "remote-exec" {
@@ -30,7 +30,7 @@ resource "terraform_data" "configure_ceph" {
   count = var.ceph_enabled ? length(var.pve_nodes) : 0
 
   triggers_replace = {
-    proxmox_ssh_key    = local.proxmox_ssh_key
+    proxmox_ssh_key    = local.proxmox_ssh_private_key
     node_name          = var.pve_nodes[count.index]
     node_ip            = var.pve_ips[count.index]
     bootstrap_node     = var.pve_nodes[0]
@@ -86,7 +86,7 @@ resource "terraform_data" "create_cephfs" {
   count = var.ceph_enabled ? 1 : 0
 
   triggers_replace = {
-    proxmox_ssh_key = local.proxmox_ssh_key
+    proxmox_ssh_key = local.proxmox_ssh_private_key
     bootstrap_node  = var.pve_nodes[0]
     pve_ips         = var.pve_ips[0]
     image_datastore = var.image_datastore
@@ -115,7 +115,7 @@ resource "terraform_data" "cephfs_shares_storage" {
   count = var.ceph_enabled ? 1 : 0
 
   triggers_replace = {
-    proxmox_ssh_key = local.proxmox_ssh_key
+    proxmox_ssh_key = local.proxmox_ssh_private_key
     bootstrap_node  = var.pve_nodes[0]
     pve_ips         = var.pve_ips[0]
     image_datastore = var.image_datastore

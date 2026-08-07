@@ -1,5 +1,5 @@
 locals {
-	capi_cluster_name    = "${var.talos_cluster_name}-capi"
+  capi_cluster_name = "${var.talos_cluster_name}-capi"
 }
 
 # ---------------------------------------------------------------------------
@@ -18,77 +18,77 @@ locals {
 # Initialize CAPI controllers (core + CAPMOX + Talos bootstrap/control-plane providers)
 # inside the kind bootstrap VM.
 resource "null_resource" "capi_clusterctl_init" {
-	triggers = {
-		bootstrap_vm_id    = proxmox_virtual_environment_vm.kind_bootstrap_vm.id
-		clusterctl_version = var.clusterctl_version
-		talos_version      = var.talos_version
-	}
+  triggers = {
+    bootstrap_vm_id    = proxmox_virtual_environment_vm.kind_bootstrap_vm.id
+    clusterctl_version = var.clusterctl_version
+    talos_version      = var.talos_version
+  }
 
-	connection {
-		type        = "ssh"
-		user        = "ubuntu"
-		host        = var.kind_cluster_ip
-		private_key = tls_private_key.bootstrap_vm_ssh_key.private_key_pem
-    }
+  connection {
+    type        = "ssh"
+    user        = "ubuntu"
+    host        = var.kind_cluster_ip
+    private_key = tls_private_key.bootstrap_vm_ssh_key.private_key_pem
+  }
 
-	provisioner "file" {
-		source      = "${path.module}/../../scripts/capi-clusterctl-init.sh"
-		destination = "/tmp/capi-clusterctl-init.sh"
-	}
+  provisioner "file" {
+    source      = "${path.module}/../../scripts/capi-clusterctl-init.sh"
+    destination = "/tmp/capi-clusterctl-init.sh"
+  }
 
-	provisioner "remote-exec" {
-		inline = [
-			"cloud-init status --wait",
-			"chmod +x /tmp/capi-clusterctl-init.sh",
-            "dos2unix /tmp/capi-clusterctl-init.sh",
-			"/tmp/capi-clusterctl-init.sh",
-		]
-	}
+  provisioner "remote-exec" {
+    inline = [
+      "cloud-init status --wait",
+      "chmod +x /tmp/capi-clusterctl-init.sh",
+      "dos2unix /tmp/capi-clusterctl-init.sh",
+      "/tmp/capi-clusterctl-init.sh",
+    ]
+  }
 
-	depends_on = [
-		proxmox_virtual_environment_vm.kind_bootstrap_vm,
-		proxmox_acl.capmox_vm_admin_token_permissions,
-		proxmox_acl.capmox_datastore_admin_token_permissions,
-	]
+  depends_on = [
+    proxmox_virtual_environment_vm.kind_bootstrap_vm,
+    proxmox_acl.capmox_vm_admin_token_permissions,
+    proxmox_acl.capmox_datastore_admin_token_permissions,
+  ]
 }
 
 # Generate and apply the initial Proxmox/Talos CAPI cluster manifests.
 # This is the handoff point where CAPI starts managing Talos machine lifecycle.
 resource "null_resource" "capi_apply_cluster_manifests" {
-	triggers = {
-		cluster_name          = local.capi_cluster_name
-		talos_version         = var.talos_version
-		autoscaler_enabled    = var.talos_worker_autoscaling_enabled
-		kubernetes_version    = var.kubernetes_version
-		cp_replicas           = length(var.talos_control_plane_names)
-		worker_replicas       = length(var.talos_worker_names)
-		worker_min_replicas   = var.talos_worker_machine_min_count
-		worker_max_replicas   = var.talos_worker_machine_max_count
-		proxmox_user_id       = proxmox_virtual_environment_user.capmox.user_id
-		proxmox_token_id      = proxmox_user_token.capmox.id
-		proxmox_token_value   = proxmox_user_token.capmox.value
-		cp_template_vm_id     = proxmox_virtual_environment_vm.talos_control_plane_vm_template.vm_id
-		worker_template_vm_id = proxmox_virtual_environment_vm.talos_worker_vm_template.vm_id
-		patch_config_signature = sha256(join("|", [
-			var.talos_install_disk,
-			var.region,
-			var.harbor_hostname,
-			var.talos_resolver_nameservers != null ? join(",", var.talos_resolver_nameservers) : "",
-			join(",", [for r in var.remote_repositories : "${r.name}|${r.project_name}"]),
-			random_password.admin_password.result,
-			tls_self_signed_cert.ca_cert.cert_pem,
-		]))
-	}
+  triggers = {
+    cluster_name          = local.capi_cluster_name
+    talos_version         = var.talos_version
+    autoscaler_enabled    = var.talos_worker_autoscaling_enabled
+    kubernetes_version    = var.kubernetes_version
+    cp_replicas           = length(var.talos_control_plane_names)
+    worker_replicas       = length(var.talos_worker_names)
+    worker_min_replicas   = var.talos_worker_machine_min_count
+    worker_max_replicas   = var.talos_worker_machine_max_count
+    proxmox_user_id       = proxmox_virtual_environment_user.capmox.user_id
+    proxmox_token_id      = proxmox_user_token.capmox.id
+    proxmox_token_value   = proxmox_user_token.capmox.value
+    cp_template_vm_id     = proxmox_virtual_environment_vm.talos_control_plane_vm_template.vm_id
+    worker_template_vm_id = proxmox_virtual_environment_vm.talos_worker_vm_template.vm_id
+    patch_config_signature = sha256(join("|", [
+      var.talos_install_disk,
+      var.region,
+      var.harbor_hostname,
+      var.talos_resolver_nameservers != null ? join(",", var.talos_resolver_nameservers) : "",
+      join(",", [for r in var.remote_repositories : "${r.name}|${r.project_name}"]),
+      random_password.admin_password.result,
+      tls_self_signed_cert.ca_cert.cert_pem,
+    ]))
+  }
 
-	connection {
-		type        = "ssh"
-		user        = "ubuntu"
-		host        = var.kind_cluster_ip
-		private_key = tls_private_key.bootstrap_vm_ssh_key.private_key_pem
-	}
+  connection {
+    type        = "ssh"
+    user        = "ubuntu"
+    host        = var.kind_cluster_ip
+    private_key = tls_private_key.bootstrap_vm_ssh_key.private_key_pem
+  }
 
-	provisioner "file" {
-		content = <<-EOF
+  provisioner "file" {
+    content     = <<-EOF
 			export KUBECONFIG=/home/ubuntu/.kube/config
 			export CLUSTER_NAME='${local.capi_cluster_name}'
 			export KUBERNETES_VERSION='${var.kubernetes_version}'
@@ -144,32 +144,32 @@ resource "null_resource" "capi_apply_cluster_manifests" {
 			export TEMPLATE_VMID='${proxmox_virtual_environment_vm.talos_control_plane_vm_template.vm_id}'
 			export VM_SSH_KEYS='${trimspace(tls_private_key.bootstrap_vm_ssh_key.public_key_openssh)}'
 		EOF
-		destination = "/tmp/capi-env.sh"
-	}
+    destination = "/tmp/capi-env.sh"
+  }
 
-	provisioner "file" {
-		content     = tls_self_signed_cert.ca_cert.cert_pem
-		destination = "/tmp/harbor-ca.crt"
-	}
+  provisioner "file" {
+    content     = tls_self_signed_cert.ca_cert.cert_pem
+    destination = "/tmp/harbor-ca.crt"
+  }
 
-	provisioner "file" {
-		source      = "${path.module}/../../scripts/capi-apply-cluster-manifests.sh"
-		destination = "/tmp/capi-apply-cluster-manifests.sh"
-	}
+  provisioner "file" {
+    source      = "${path.module}/../../scripts/capi-apply-cluster-manifests.sh"
+    destination = "/tmp/capi-apply-cluster-manifests.sh"
+  }
 
-	provisioner "remote-exec" {
-		inline = [
-			"chmod +x /tmp/capi-apply-cluster-manifests.sh",
-            "dos2unix /tmp/capi-env.sh /tmp/capi-apply-cluster-manifests.sh",
-			"/tmp/capi-apply-cluster-manifests.sh",
-		]
-	}
+  provisioner "remote-exec" {
+    inline = [
+      "chmod +x /tmp/capi-apply-cluster-manifests.sh",
+      "dos2unix /tmp/capi-env.sh /tmp/capi-apply-cluster-manifests.sh",
+      "/tmp/capi-apply-cluster-manifests.sh",
+    ]
+  }
 
-	depends_on = [
-		null_resource.capi_clusterctl_init,
-		proxmox_virtual_environment_vm.talos_control_plane_vm_template,
-		proxmox_virtual_environment_vm.talos_worker_vm_template,
-	]
+  depends_on = [
+    null_resource.capi_clusterctl_init,
+    proxmox_virtual_environment_vm.talos_control_plane_vm_template,
+    proxmox_virtual_environment_vm.talos_worker_vm_template,
+  ]
 }
 
 # resource "null_resource" "capi_export_kubeconfig_to_windows" {

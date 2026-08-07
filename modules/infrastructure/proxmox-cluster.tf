@@ -2,7 +2,7 @@ resource "terraform_data" "create_cluster" {
   triggers_replace = {
     cluster_name      = var.region
     bootstrap_node_ip = var.pve_ips[0]
-    private_key       = local.proxmox_ssh_key
+    private_key       = local.proxmox_ssh_private_key
   }
 
   connection {
@@ -46,7 +46,7 @@ resource "terraform_data" "create_cluster" {
 resource "terraform_data" "bootstrap_cluster_destroy" {
   input = {
     cluster_name        = var.region
-    private_key         = local.proxmox_ssh_key
+    private_key         = local.proxmox_ssh_private_key
     bootstrap_node_name = var.pve_nodes[0]
     bootstrap_node_ip   = var.pve_ips[0]
   }
@@ -91,7 +91,7 @@ resource "terraform_data" "join_cluster" {
     type        = "ssh"
     user        = "root"
     host        = local.join_nodes[count.index]
-    private_key = local.proxmox_ssh_key
+    private_key = local.proxmox_ssh_private_key
     agent       = false
   }
 
@@ -138,7 +138,7 @@ resource "terraform_data" "node_cluster_destroy" {
 
   input = {
     host                = local.join_nodes[count.index]
-    private_key         = local.proxmox_ssh_key
+    private_key         = local.proxmox_ssh_private_key
     bootstrap_node_name = var.pve_nodes[0]
     bootstrap_node_ip   = var.pve_ips[0]
   }

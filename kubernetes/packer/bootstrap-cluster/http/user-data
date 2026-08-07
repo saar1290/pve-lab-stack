@@ -1,10 +1,10 @@
 #cloud-config
 autoinstall:
   version: 1
-  locale: en_US.UTF-8
+  locale: ${locale}
   timezone: ${timezone}
   keyboard:
-    layout: us
+    layout: ${keyboard_layout}
   storage:
     layout:
       name: lvm
@@ -36,14 +36,40 @@ autoinstall:
       - lsb-release
       - qemu-guest-agent
     users:
-      - name: ubuntu
+      - name: "ubuntu"
         groups: [adm, sudo, docker]
-        shell: /bin/bash
-        sudo: ALL=(ALL) NOPASSWD:ALL
+        shell: "/bin/bash"
+        sudo: "ALL=(ALL) NOPASSWD:ALL"
         ssh_authorized_keys:
           - ${ssh_public_key_file}
     disable_root: false
     write_files:
+      - path: /usr/local/bin/apply-static-network.sh
+        permissions: '0755'
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          IFACE="$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}')"
+          if [ -z "$IFACE" ]; then
+            exit 0
+          fi
+
+          cat >/etc/netplan/99-static.yaml <<EOF
+          network:
+            version: 2
+            ethernets:
+              $IFACE:
+                dhcp4: false
+                addresses:
+                  - ${ip_address}/24
+                gateway4: ${gateway}
+                nameservers:
+                  addresses:
+                    - ${dns}
+          EOF
+
+          netplan apply
       - path: /usr/local/bin/install-kind-bootstrap.sh
         permissions: '0755'
         content: |
@@ -86,6 +112,7 @@ autoinstall:
             'name: bootstrap' \
             'nodes:' \
             '  - role: control-plane' \
+            '  - role: worker' \
             > /root/kind-bootstrap.yaml
 
           kind create cluster --config /root/kind-bootstrap.yaml
@@ -93,6 +120,9 @@ autoinstall:
           mkdir -p /home/ubuntu/.kube
           kind get kubeconfig --name bootstrap > /home/ubuntu/.kube/config
           chown -R ubuntu:ubuntu /home/ubuntu/.kube
+          helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator -n flux-system --create-namespace --wait
+          kubectl get pods -n flux-system
     runcmd:
       - [systemctl, enable, --now, qemu-guest-agent]
+      - [bash, /usr/local/bin/apply-static-network.sh]
       - [bash, /usr/local/bin/install-kind-bootstrap.sh]

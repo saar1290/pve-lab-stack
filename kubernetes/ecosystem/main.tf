@@ -21,7 +21,7 @@ module "k8s_ecosystem" {
 
   # Vault
   vault_version = "0.32.0"
-  
+
   # Secrets Store CSI Driver
   secrets_store_csi_driver_version = "1.5.6"
 }

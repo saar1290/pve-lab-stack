@@ -1,7 +1,7 @@
 locals {
-  ssl_certs_dir       = "${path.root}/../ssl"
-  ssh_keys_dir        = "${path.root}/../ssh"
-  nodes_san_dns_names = [for node in var.pve_nodes : "${node}.${var.domain}"]
+  ssl_certs_dir           = "${path.root}/../ssl"
+  ssh_keys_dir            = "${path.root}/../ssh"
+  nodes_san_dns_names     = [for node in var.pve_nodes : "${node}.${var.domain}"]
   harbor_lxc_name         = "harbor"
   harbor_data_location    = "~/harbor-data"
   harbor_installation_dir = "~/harbor"
@@ -138,8 +138,8 @@ variable "harbor_projects" {
 
 variable "remote_repositories" {
   description = "List of remote registries to proxy through Harbor"
-  type = list(object({    name         = string
-     provider     = string
+  type = list(object({ name = string
+    provider     = string
     endpoint     = string
     project_name = string
   }))

@@ -1,10 +1,10 @@
 resource "null_resource" "window_set_hosts" {
   triggers = {
-    proxmox_host    = var.proxmox_host
-    pve_nodes       = join(",", var.pve_nodes)
-    pve_ips         = join(",", var.pve_ips)
-    harbor_hostname = var.harbor_hostname
-    harbor_ip       = var.harbor_ip
+    proxmox_host              = var.proxmox_host
+    pve_nodes                 = join(",", var.pve_nodes)
+    pve_ips                   = join(",", var.pve_ips)
+    harbor_hostname           = var.harbor_hostname
+    harbor_ip                 = var.harbor_ip
     talos_control_plane_names = ""
     talos_control_plane_ips   = ""
     argocd_hostname           = var.argocd_hostname

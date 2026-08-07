@@ -6,7 +6,7 @@ provider "proxmox" {
   ssh {
     agent       = false
     username    = "root"
-    private_key = local.proxmox_ssh_key
+    private_key = local.proxmox_ssh_private_key
     dynamic "node" {
       for_each = zipmap(var.pve_nodes, var.pve_ips)
       content {
@@ -16,4 +16,10 @@ provider "proxmox" {
       }
     }
   }
+}
+
+provider "harbor" {
+  url      = "https://${var.harbor_hostname}"
+  username = "admin"
+  password = random_password.admin_password.result
 }

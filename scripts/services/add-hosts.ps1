@@ -11,11 +11,6 @@ param (
     [string]$HarborIP,
     [Parameter(Mandatory=$true)]
     [AllowEmptyString()]
-    [string]$TalosNodes,
-    [Parameter(Mandatory=$true)]
-    [AllowEmptyString()]
-    [string]$TalosIPs,
-    [Parameter(Mandatory=$true)]
     [string]$ArgoCDHostname,
     [Parameter(Mandatory=$true)]
     [string]$ArgoCDGrpcHostname,
@@ -40,7 +35,7 @@ $TalosIPsList   = $TalosIPs   -split ','
 # --- Run as Administrator Check ---
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Warning "This script requires Administrator privileges. Attempting to elevate..."
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -TalosNodes `"$TalosNodes`" -TalosIPs `"$TalosIPs`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -VaultHostname `"$VaultHostname`" -IngressIP `"$IngressIP`" -Domain `"$Domain`""
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -VaultHostname `"$VaultHostname`" -IngressIP `"$IngressIP`" -Domain `"$Domain`""
     Write-Host "Script is running with elevated privileges. Please re-run the script if it does not automatically restart."
     exit
 }
@@ -72,19 +67,6 @@ for ($i = 0; $i -lt $PVENodesList.Count; $i++) {
 
 if ($HarborHostname -and $HarborIP) {
     Add-HostEntry $HarborIP $HarborHostname
-}
-
-if (-not [string]::IsNullOrWhiteSpace($TalosNodes) -and -not [string]::IsNullOrWhiteSpace($TalosIPs)) {
-    if ($TalosNodesList.Count -ne $TalosIPsList.Count) {
-        Write-Warning "TalosNodes count ($($TalosNodesList.Count)) does not match TalosIPs count ($($TalosIPsList.Count)). Using minimum count."
-    }
-
-    $talosCount = [Math]::Min($TalosNodesList.Count, $TalosIPsList.Count)
-    for ($i = 0; $i -lt $talosCount; $i++) {
-        if (-not [string]::IsNullOrWhiteSpace($TalosNodesList[$i]) -and -not [string]::IsNullOrWhiteSpace($TalosIPsList[$i])) {
-            Add-HostEntry $TalosIPsList[$i] "$($TalosNodesList[$i]).$Domain"
-        }
-    }
 }
 
 if ($ArgoCDHostname -and $IngressIP) {

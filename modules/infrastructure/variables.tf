@@ -1,0 +1,211 @@
+variable "ca_common_name" {
+  description = "The common name for the CA certificate"
+  type        = string
+}
+
+variable "organization" {
+  description = "The organization for the CA certificate"
+  type        = string
+}
+
+variable "organizational_unit" {
+  description = "The organizational unit for the CA certificate"
+  type        = string
+}
+
+variable "country" {
+  description = "The country for the CA certificate"
+  type        = string
+}
+
+variable "province" {
+  description = "The province for the CA certificate"
+  type        = string
+}
+
+variable "locality" {
+  description = "The locality for the CA certificate"
+  type        = string
+}
+
+variable "domain" {
+  description = "The domain for all cluster services"
+  type        = string
+}
+
+variable "ca_validity_period_hours" {
+  description = "The validity period of the CA certificate in hours"
+  type        = number
+  default     = 87600 # 10 years
+}
+
+variable "ca_early_renewal_hours" {
+  description = "The early renewal period of the CA certificate in hours"
+  type        = number
+  default     = 168 # 7 days
+}
+
+# Infrastructure variables
+locals {
+  proxmox_ssh_private_key = file(pathexpand(var.pve_ssh_private_key_path))
+  proxmox_ssh_public_key  = file(pathexpand(var.pve_ssh_public_key_path))
+  nodes_san_dns_names     = [for node in var.pve_nodes : "${node}.${var.domain}"]
+  join_nodes              = slice(var.pve_ips, 1, length(var.pve_ips))
+}
+
+variable "pve_ssh_private_key_path" {
+  description = "The path to the private SSH key for Proxmox VE nodes"
+  type        = string
+}
+
+variable "pve_ssh_public_key_path" {
+  description = "The path to the public SSH key for Proxmox VE nodes"
+  type        = string
+}
+
+variable "proxmox_root_password" {
+  description = "The root password for Proxmox VE nodes"
+  type        = string
+}
+
+variable "subnet" {
+  description = "The subnet range for the lab network - 10.0.0.0/24"
+  type        = string
+}
+
+variable "pve_nodes" {
+  description = "List of Proxmox VE node names"
+  type        = list(string)
+}
+
+variable "pve_ips" {
+  description = "List of Proxmox VE node IP addresses"
+  type        = list(string)
+}
+
+variable "region" {
+  description = "The region for the Proxmox VE cluster"
+  type        = string
+}
+
+variable "proxmox_host" {
+  description = "The hostname or IP address of the Proxmox VE server"
+  type        = string
+}
+
+variable "ceph_enabled" {
+  description = "Enable Ceph installation and configuration"
+  type        = bool
+  default     = true
+}
+
+variable "ceph_wal_partition_size" {
+  description = "The size of the Ceph WAL partition in GB"
+  type        = string
+}
+
+variable "ceph_db_partition_size" {
+  description = "The size of the Ceph DB partition in GB"
+  type        = string
+}
+
+variable "image_datastore" {
+  description = "The datastore for VM images"
+  type        = string
+}
+
+variable "vm_datastore" {
+  description = "The datastore for VMs"
+  type        = string
+}
+
+variable "default_gateway" {
+  description = "The default gateway for the lab network"
+  type        = string
+}
+
+# Harbor variables
+locals {
+  docker_certs_dir        = "/etc/docker/certs.d/${var.harbor_hostname}"
+  harbor_lxc_name         = "harbor"
+  harbor_data_location    = "~/harbor-data"
+  harbor_installation_dir = "~/harbor"
+  default_admin_password  = "Harbor12345"
+  ssl_certs_dir           = "${path.root}/../../ssl"
+}
+
+variable "harbor_ip" {
+  description = "The IP address for the Harbor registry"
+  type        = string
+}
+
+variable "harbor_hostname" {
+  description = "The hostname for the Harbor registry"
+  type        = string
+}
+
+variable "harbor_lxc_cpu_cores" {
+  description = "The number of CPU cores for the Harbor LXC container"
+  type        = number
+}
+
+variable "harbor_lxc_memory" {
+  description = "The amount of memory (in MB) for the Harbor LXC container"
+  type        = number
+}
+
+variable "harbor_lxc_disk_size" {
+  description = "The disk size (in GB) for the Harbor LXC container"
+  type        = number
+}
+
+variable "lxc_ubuntu_canonical_name" {
+  description = "The canonical name for the Ubuntu LXC template"
+  type        = string
+}
+
+variable "lxc_ubuntu_canonical_version" {
+  description = "The version of the Ubuntu LXC template"
+  type        = string
+}
+
+variable "harbor_version" {
+  description = "The version of Harbor to install"
+  type        = string
+}
+
+variable "harbor_projects" {
+  description = "List of private Harbor project names to create"
+  type        = list(string)
+}
+
+variable "remote_repositories" {
+  description = "List of remote registries to proxy through Harbor"
+  type = list(object({ name = string
+    provider     = string
+    endpoint     = string
+    project_name = string
+  }))
+  default = []
+}
+
+# Hostname variables for services
+variable "argocd_hostname" {
+  description = "The hostname for the ArgoCD service"
+  type        = string
+}
+
+variable "argocd_grpc_hostname" {
+  description = "The gRPC hostname for the ArgoCD service"
+  type        = string
+}
+
+variable "vault_hostname" {
+  description = "The hostname for the Vault service"
+  type        = string
+}
+
+variable "ingress_ip" {
+  description = "The IP address for the ingress controller"
+  type        = string
+}

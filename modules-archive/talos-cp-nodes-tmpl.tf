@@ -5,13 +5,13 @@
 # IPv4 address is reported — guaranteeing ipv4_addresses is populated before
 # talos_machine_configuration_apply tries to read it.
 # ---------------------------------------------------------------------------
-resource "proxmox_virtual_environment_vm" "talos_control_plane_vm_template" { 
+resource "proxmox_virtual_environment_vm" "talos_control_plane_vm_template" {
   name        = "talos-control-plane-template"
   vm_id       = 110
   description = "Managed by Terraform"
   node_name   = var.pve_nodes[0]
   tags        = ["terraform", "talos", "control-plane", "kubernetes"]
-  template = true
+  template    = true
 
   # Proxmox serialises disk-import with a per-storage CFS lock.
   # 1800s (30 min) covers three sequential import + boot cycles.

@@ -5,13 +5,13 @@
 # ---------------------------------------------------------------------------
 
 resource "proxmox_virtual_environment_file" "kind_bootstrap_user_data" {
-	content_type = "snippets"
-	datastore_id = local.image_datastore
-	node_name    = local.pve_bootstrap_node
+  content_type = "snippets"
+  datastore_id = local.image_datastore
+  node_name    = local.pve_bootstrap_node
 
-	source_raw {
-		file_name = "kind-bootstrap-user-data.yaml"
-		data      = <<-EOF
+  source_raw {
+    file_name = "kind-bootstrap-user-data.yaml"
+    data      = <<-EOF
 		#cloud-config
 		package_update: true
 		packages:
@@ -84,5 +84,5 @@ resource "proxmox_virtual_environment_file" "kind_bootstrap_user_data" {
 		  - [systemctl, enable, --now, qemu-guest-agent]
 		  - [bash, /usr/local/bin/install-kind-bootstrap.sh]
 		EOF
-	}
+  }
 }

@@ -3,7 +3,7 @@ resource "harbor_project" "project" {
   for_each      = { for project in var.harbor_projects : project => project }
   name          = each.value
   force_destroy = true
-  depends_on    = [null_resource.set_harbor_admin_password]
+  depends_on    = [terraform_data.set_harbor_admin_password]
 }
 
 resource "harbor_project" "proxy_project" {
@@ -17,23 +17,23 @@ resource "harbor_project" "proxy_project" {
 
 # Cleanup all repositories inside every Harbor project before they are destroyed.
 # Must run before harbor_project resources are destroyed to avoid non-empty-project errors.
-resource "null_resource" "harbor_cleanup_repos" {
-  triggers = {
+resource "terraform_data" "harbor_cleanup_repos" {
+  triggers_replace = {
     harbor_hostname = var.harbor_hostname
     harbor_ip       = var.harbor_ip
     admin_password  = nonsensitive(random_password.admin_password.result)
-    private_key     = nonsensitive(tls_private_key.harbor_ssh_key.private_key_pem)
+    private_key     = nonsensitive(local.proxmox_ssh_private_key)
   }
 
   connection {
     type        = "ssh"
     user        = "root"
-    host        = self.triggers.harbor_ip
-    private_key = self.triggers.private_key
+    host        = self.triggers_replace.harbor_ip
+    private_key = self.triggers_replace.private_key
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor-cleanup-repos.sh"
+    source      = "${path.root}/../scripts/harbor/harbor-cleanup-repos.sh"
     destination = "/tmp/harbor-cleanup-repos.sh"
   }
 
@@ -42,9 +42,12 @@ resource "null_resource" "harbor_cleanup_repos" {
     inline = [
       "dos2unix /tmp/harbor-cleanup-repos.sh",
       "chmod +x /tmp/harbor-cleanup-repos.sh",
-      "/tmp/harbor-cleanup-repos.sh ${self.triggers.harbor_hostname} ${self.triggers.admin_password}"
+      "/tmp/harbor-cleanup-repos.sh ${self.triggers_replace.harbor_hostname} ${self.triggers_replace.admin_password}"
     ]
   }
 
-  depends_on = [harbor_project.project, harbor_project.proxy_project]
+  depends_on = [
+    harbor_project.project,
+    harbor_project.proxy_project
+  ]
 }

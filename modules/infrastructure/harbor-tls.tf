@@ -1,9 +1,11 @@
 # Generate self-signed certificate for Harbor
 # RSA key of size 4096 bits
 resource "tls_private_key" "rsa-4096-harbor" {
-  algorithm  = "RSA"
-  rsa_bits   = 4096
-  depends_on = [null_resource.harbor_docker_install]
+  algorithm = "RSA"
+  rsa_bits  = 4096
+  depends_on = [
+    terraform_data.harbor_docker_install
+  ]
 }
 
 # Request self-signed certificate for Harbor
@@ -43,8 +45,8 @@ resource "tls_locally_signed_cert" "harbor_cert" {
 }
 
 # Write certificate and private key to file
-resource "null_resource" "write_harbor_certificates_files" {
-  triggers = {
+resource "terraform_data" "write_harbor_certificates_files" {
+  triggers_replace = {
     harbor_cert      = tls_locally_signed_cert.harbor_cert.cert_pem
     harbor_key       = sensitive(trimspace(tls_private_key.rsa-4096-harbor.private_key_pem))
     docker_certs_dir = local.docker_certs_dir
@@ -54,14 +56,14 @@ resource "null_resource" "write_harbor_certificates_files" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "remote-exec" {
     inline = [
-      "sudo mkdir -p ${self.triggers.docker_certs_dir}",
-      "echo '${self.triggers.harbor_key}' | sudo tee ${self.triggers.docker_certs_dir}/${var.harbor_hostname}.key",
-      "echo '${self.triggers.harbor_cert}' | sudo tee ${self.triggers.docker_certs_dir}/${var.harbor_hostname}.crt"
+      "sudo mkdir -p ${self.triggers_replace.docker_certs_dir}",
+      "echo '${self.triggers_replace.harbor_key}' | sudo tee ${self.triggers_replace.docker_certs_dir}/${var.harbor_hostname}.key",
+      "echo '${self.triggers_replace.harbor_cert}' | sudo tee ${self.triggers_replace.docker_certs_dir}/${var.harbor_hostname}.crt"
     ]
   }
 }

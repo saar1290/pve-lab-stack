@@ -1,11 +1,12 @@
 # Proxmox LXC Template container for Harbor registry
 # Unprivileged container with nesting enabled — sufficient for Docker CE
 resource "proxmox_virtual_environment_container" "harbor_lxc" {
-  description  = "Managed by Terraform"
-  node_name    = var.pve_nodes[2]
-  tags         = ["terraform", "ubuntu", "harbor"]
-  unprivileged = true
-  template    = true
+  description   = "Managed by Terraform"
+  node_name     = try(var.pve_nodes[1], var.pve_nodes[0])
+  tags          = ["terraform", "ubuntu-${replace(var.lxc_ubuntu_canonical_version, ".", "-")}", "harbor-${replace(var.harbor_version, ".", "-")}", "lxc"]
+  unprivileged  = true
+  start_on_boot = true
+  started       = true
 
   features {
     nesting = true
@@ -37,7 +38,7 @@ resource "proxmox_virtual_environment_container" "harbor_lxc" {
   }
 
   operating_system {
-    template_file_id = proxmox_download_file.ubuntu_lxc_template.id
+    template_file_id = proxmox_download_file.ubuntu_lxc_image.id
     type             = "ubuntu"
   }
 
@@ -52,14 +53,14 @@ resource "proxmox_virtual_environment_container" "harbor_lxc" {
     }
 
     user_account {
-      keys = [trimspace(tls_private_key.harbor_ssh_key.public_key_openssh)]
+      keys = [trimspace(local.proxmox_ssh_public_key)]
     }
   }
 }
 
 # Install Docker and dependencies inside the Harbor LXC container
-resource "null_resource" "harbor_docker_install" {
-  triggers = {
+resource "terraform_data" "harbor_docker_install" {
+  triggers_replace = {
     container_id = proxmox_virtual_environment_container.harbor_lxc.id
   }
 
@@ -67,7 +68,7 @@ resource "null_resource" "harbor_docker_install" {
     type        = "ssh"
     user        = "root"
     host        = var.harbor_ip
-    private_key = tls_private_key.harbor_ssh_key.private_key_pem
+    private_key = local.proxmox_ssh_private_key
   }
 
   provisioner "remote-exec" {
@@ -85,16 +86,4 @@ resource "null_resource" "harbor_docker_install" {
   }
 
   depends_on = [proxmox_virtual_environment_container.harbor_lxc]
-}
-
-# Generate SSH key pair for Harbor VM access
-resource "tls_private_key" "harbor_ssh_key" {
-  algorithm = "RSA"
-  rsa_bits  = 2048
-}
-
-# Write the private key to a file for use in provisioning and later access
-resource "local_file" "harbor_lxc_ssh_key" {
-  content         = tls_private_key.harbor_ssh_key.private_key_pem
-  filename        = "${local.ssh_keys_dir}/harbor_lxc_id_rsa.pem"
 }

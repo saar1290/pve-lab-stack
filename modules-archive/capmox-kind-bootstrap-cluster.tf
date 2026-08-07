@@ -5,25 +5,25 @@
 # ---------------------------------------------------------------------------
 
 resource "proxmox_download_file" "bootstrap_ubuntu_image" {
-	content_type = "import"
-	datastore_id = var.image_datastore
-	node_name    = var.pve_nodes[0]
-	url          = "https://cloud-images.ubuntu.com/${var.vm_ubuntu_canonical_name}/current/${var.vm_ubuntu_canonical_name}-server-cloudimg-amd64.img"
-	file_name    = "bootstrap-kind-ubuntu-amd64.qcow2"
+  content_type = "import"
+  datastore_id = var.image_datastore
+  node_name    = var.pve_nodes[0]
+  url          = "https://cloud-images.ubuntu.com/${var.vm_ubuntu_canonical_name}/current/${var.vm_ubuntu_canonical_name}-server-cloudimg-amd64.img"
+  file_name    = "bootstrap-kind-ubuntu-amd64.qcow2"
 
-	depends_on = [  
-		null_resource.harbor_cleanup_repos
-	]
+  depends_on = [
+    null_resource.harbor_cleanup_repos
+  ]
 }
 
 resource "proxmox_virtual_environment_file" "kind_bootstrap_user_data" {
-	content_type = "snippets"
-	datastore_id = var.image_datastore
-	node_name    = var.pve_nodes[0]
+  content_type = "snippets"
+  datastore_id = var.image_datastore
+  node_name    = var.pve_nodes[0]
 
-	source_raw {
-		file_name = "kind-bootstrap-user-data.yaml"
-		data      = <<-EOF
+  source_raw {
+    file_name = "kind-bootstrap-user-data.yaml"
+    data      = <<-EOF
 		#cloud-config
 		package_update: true
 		packages:
@@ -92,88 +92,88 @@ resource "proxmox_virtual_environment_file" "kind_bootstrap_user_data" {
 		  - [systemctl, enable, --now, qemu-guest-agent]
 		  - [bash, /usr/local/bin/install-kind-bootstrap.sh]
 		EOF
-	}
-}	
+  }
+}
 
 resource "proxmox_virtual_environment_vm" "kind_bootstrap_vm" {
-	name        = var.bootstrap_vm_name
-	description = "Temporary bootstrap VM for kind / CAPI management"
-	node_name   = var.pve_nodes[0]
-	tags        = ["terraform", "kind", "bootstrap", "capi"]
+  name        = var.bootstrap_vm_name
+  description = "Temporary bootstrap VM for kind / CAPI management"
+  node_name   = var.pve_nodes[0]
+  tags        = ["terraform", "kind", "bootstrap", "capi"]
 
-	stop_on_destroy = true
-	
-	agent {
-		enabled = true
-	}
+  stop_on_destroy = true
 
-	startup {
-		order      = "1"
-		up_delay   = "30"
-		down_delay = "30"
-	}
+  agent {
+    enabled = true
+  }
 
-	cpu {
-		cores = var.bootstrap_vm_cpu_cores
-		type  = "host"
-	}
+  startup {
+    order      = "1"
+    up_delay   = "30"
+    down_delay = "30"
+  }
 
-	memory {
-		dedicated = var.bootstrap_vm_memory
-	}
+  cpu {
+    cores = var.bootstrap_vm_cpu_cores
+    type  = "host"
+  }
 
-	network_device {
-		model  = "virtio"
-		queues = var.bootstrap_vm_cpu_cores
-	}
+  memory {
+    dedicated = var.bootstrap_vm_memory
+  }
 
-	disk {
-		datastore_id = var.vm_datastore
-		import_from  = proxmox_download_file.bootstrap_ubuntu_image.id
-		interface    = "scsi0"
-		ssd          = true
-		size         = var.bootstrap_vm_disk_size
-	}
-	
-	machine = "q35"
-	bios    = "ovmf"
+  network_device {
+    model  = "virtio"
+    queues = var.bootstrap_vm_cpu_cores
+  }
 
-	boot_order = ["scsi0"]
+  disk {
+    datastore_id = var.vm_datastore
+    import_from  = proxmox_download_file.bootstrap_ubuntu_image.id
+    interface    = "scsi0"
+    ssd          = true
+    size         = var.bootstrap_vm_disk_size
+  }
 
-	efi_disk {
-		datastore_id      = var.vm_datastore
-		type              = "4m"
-	}
+  machine = "q35"
+  bios    = "ovmf"
 
-	initialization {
-		interface = "ide2"
-		datastore_id = var.vm_datastore
-		user_data_file_id = proxmox_virtual_environment_file.kind_bootstrap_user_data.id
-		
-		ip_config {
-			ipv4 {
-				address = "${var.kind_cluster_ip}/24"
-				gateway = var.default_gateway
-			}
-		}
-	}
+  boot_order = ["scsi0"]
 
-	lifecycle {
-		replace_triggered_by = [
-			tls_private_key.bootstrap_vm_ssh_key.private_key_pem,
-		]
-	}
+  efi_disk {
+    datastore_id = var.vm_datastore
+    type         = "4m"
+  }
+
+  initialization {
+    interface         = "ide2"
+    datastore_id      = var.vm_datastore
+    user_data_file_id = proxmox_virtual_environment_file.kind_bootstrap_user_data.id
+
+    ip_config {
+      ipv4 {
+        address = "${var.kind_cluster_ip}/24"
+        gateway = var.default_gateway
+      }
+    }
+  }
+
+  lifecycle {
+    replace_triggered_by = [
+      tls_private_key.bootstrap_vm_ssh_key.private_key_pem,
+    ]
+  }
 }
 
 # Generate a new SSH key pair for the bootstrap VM and save the private key to a local file with restricted permissions
 resource "tls_private_key" "bootstrap_vm_ssh_key" {
-	algorithm = "RSA"
-	rsa_bits  = 2048
+  algorithm = "RSA"
+  rsa_bits  = 2048
 }
 
 # Write the private key to a local file with restricted permissions for use in Terraform provisioners and for manual SSH access if needed
 resource "local_file" "bootstrap_vm_ssh_key" {
-	content		 = tls_private_key.bootstrap_vm_ssh_key.private_key_pem
-	filename	 = "${local.ssh_keys_dir}/bootstrap_vm_id_rsa.pem"
-	file_permission = "0600"
+  content         = tls_private_key.bootstrap_vm_ssh_key.private_key_pem
+  filename        = "${local.ssh_keys_dir}/bootstrap_vm_id_rsa.pem"
+  file_permission = "0600"
 }

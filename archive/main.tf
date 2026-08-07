@@ -23,14 +23,14 @@ module "infra" {
   region              = "saar-lab"
 
   # VM datastores
-  image_datastore = "shared-fs"
-  vm_datastore    = "k8s-storage"
+  image_datastore         = "shared-fs"
+  vm_datastore            = "k8s-storage"
   ceph_wal_partition_size = "4GiB"
   ceph_db_partition_size  = "40GiB"
 
   # Ubuntu cloud image
-  vm_ubuntu_canonical_name = "noble" # Used to construct the Ubuntu cloud image URL for the kind bootstrap VM. Must be a valid Ubuntu release name (e.g. focal, jammy, kinetic, lunar, noble, etc.)
-  lxc_ubuntu_canonical_name = "noble" # Used to construct the Ubuntu cloud image URL for the LXC templates. Must be a valid Ubuntu release name (e.g. focal, jammy, kinetic, lunar, noble, etc.)
+  vm_ubuntu_canonical_name     = "noble" # Used to construct the Ubuntu cloud image URL for the kind bootstrap VM. Must be a valid Ubuntu release name (e.g. focal, jammy, kinetic, lunar, noble, etc.)
+  lxc_ubuntu_canonical_name    = "noble" # Used to construct the Ubuntu cloud image URL for the LXC templates. Must be a valid Ubuntu release name (e.g. focal, jammy, kinetic, lunar, noble, etc.)
   lxc_ubuntu_canonical_version = "24.04" # Used to construct the Ubuntu cloud image URL for the LXC templates. Must be a valid Ubuntu release version (e.g. 20.04, 22.04, 24.04, etc.)
 
   # Network
