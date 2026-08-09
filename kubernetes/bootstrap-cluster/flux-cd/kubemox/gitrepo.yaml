@@ -1,0 +1,15 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: kubemox-resources
+  namespace: kubemox
+spec:
+  secretRef:
+    name: github-token
+  provider: github
+  interval: 5m
+  url: https://github.com/ORG_NAME/REPO_NAME
+  ref:
+    branch: main
+  sparseCheckout:
+  - kubernetes/bootstrap-cluster/gitops/kubemox

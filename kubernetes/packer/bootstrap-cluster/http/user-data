@@ -154,6 +154,18 @@ autoinstall:
           sed -i "s/"STORAGE_SIZE"/${fluxcd_storage_size}/g" /home/ubuntu/fluxcd/flux-instance.yaml
           cat /home/ubuntu/fluxcd/flux-instance.yaml
           kubectl apply -f /home/ubuntu/fluxcd/flux-instance.yaml
+
+          # Deploy Kubemox Helm
+          mkdir -p /home/ubuntu/fluxcd/kubemox
+          echo "${kubemox_gitrepo_yaml}" | base64 -d > /home/ubuntu/fluxcd/kubemox/gitrepo.yaml
+          echo "${kubemox_helmrepo_yaml}" | base64 -d > /home/ubuntu/fluxcd/kubemox/helmrepo.yaml
+          echo "${kubemox_helmrelease_yaml}" | base64 -d > /home/ubuntu/fluxcd/kubemox/helmrelease.yaml
+          sed -i "s/"ORG_NAME"/${org_name}/g" /home/ubuntu/fluxcd/kubemox/gitrepo.yaml
+          sed -i "s/"REPO_NAME"/${repo_name}/g" /home/ubuntu/fluxcd/kubemox/gitrepo.yaml
+          sed -i "s/"KUBEMOX_VERSION"/${kubemox_version}/g" /home/ubuntu/fluxcd/kubemox/helmrelease.yaml
+          kubectl apply -f /home/ubuntu/fluxcd/kubemox/gitrepo.yaml
+          kubectl apply -f /home/ubuntu/fluxcd/kubemox/helmrepo.yaml
+          kubectl apply -f /home/ubuntu/fluxcd/kubemox/helmrelease.yaml
     runcmd:
       - [systemctl, enable, --now, qemu-guest-agent]
       - [bash, /usr/local/bin/apply-static-network.sh]

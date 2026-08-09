@@ -1,0 +1,14 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kubemox
+  namespace: kubemox
+spec:
+  chart:
+    spec:
+      chart: kubemox
+      sourceRef:
+        kind: HelmRepository
+        name: kubemox
+      version: KUBEMOX_VERSION
+  interval: 1m0s
