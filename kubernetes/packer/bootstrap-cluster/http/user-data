@@ -17,10 +17,13 @@ autoinstall:
         dhcp4: false
         addresses:
           - ${ip_address}/24
-        gateway4: ${gateway}
+        routes:
+          - to: default
+            via: ${gateway}
         nameservers:
-          addresses:
-            - ${dns}
+          addresses: ${dns}
+          search:
+            - ${dns_search_domain}
   ssh:
     install-server: true
     allow-pw: false
@@ -63,12 +66,16 @@ autoinstall:
                 dhcp4: false
                 addresses:
                   - ${ip_address}/24
-                gateway4: ${gateway}
+                routes:
+                  - to: default
+                    via: ${gateway}
                 nameservers:
-                  addresses:
-                    - ${dns}
+                  addresses: ${dns}
+                  search:
+                    - ${dns_search_domain}
           EOF
-
+          chmod 600 /etc/netplan/99-static.yaml
+          chown root:root /etc/netplan/99-static.yaml
           netplan apply
       - path: /usr/local/bin/install-kind-bootstrap.sh
         permissions: '0755'
@@ -80,6 +87,7 @@ autoinstall:
             exit 0
           fi
 
+          # Install Docker and required tools
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           install -m 0755 -d /etc/apt/keyrings
@@ -91,6 +99,7 @@ autoinstall:
           apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
           systemctl enable --now docker
 
+          # Install tools: kind, kubectl, clusterctl, helm
           KIND_VERSION="${kind_version}"
           CLUSTERCTL_VERSION="${clusterctl_version}"
           HELM_VERSION="${helm_version}"
@@ -105,24 +114,48 @@ autoinstall:
           install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
           rm -rf /tmp/linux-amd64 /tmp/helm.tar.gz
 
-          export CLUSTER_TOPOLOGY=true
-          printf '%s\n' \
-            'kind: Cluster' \
-            'apiVersion: kind.x-k8s.io/v1alpha4' \
-            'name: bootstrap' \
-            'nodes:' \
-            '  - role: control-plane' \
-            '  - role: worker' \
-            > /root/kind-bootstrap.yaml
+          # Add CA certificate for LAB services to the system trust store
+          echo "${ca_cert}" | base64 -d | tee /usr/local/share/ca-certificates/lab-ca.crt
+          update-ca-certificates
 
-          kind create cluster --config /root/kind-bootstrap.yaml
-          clusterctl version
+          # Restart resolve service
+          systemctl restart systemd-resolved
+
+          # Verify that the Harbor registry is reachable and trusted
+          openssl s_client -connect ${harbor_hostname}:443 -verify 5 </dev/null
+
+          # Create a kind bootstrap cluster with one control-plane and one worker node
+          export CLUSTER_TOPOLOGY=true
+          mkdir -p /home/ubuntu/kind
           mkdir -p /home/ubuntu/.kube
+          echo "${kind_cluster_yaml}" | base64 -d > /home/ubuntu/kind/bootstrap-cluster.yaml
+          kind create cluster --config /home/ubuntu/kind/bootstrap-cluster.yaml
           kind get kubeconfig --name bootstrap > /home/ubuntu/.kube/config
           chown -R ubuntu:ubuntu /home/ubuntu/.kube
-          helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator -n flux-system --create-namespace --wait
+          
+          # Ensuring the kind cluster trusts the Harbor registry CA certificate
+          docker exec bootstrap-control-plane update-ca-certificates
+          docker exec bootstrap-control-plane systemctl restart containerd
+          docker exec bootstrap-worker update-ca-certificates
+          docker exec bootstrap-worker systemctl restart containerd
+          sleep 5
+
+          # Install FluxCD operator from Harbor registry
+          helm install flux-operator oci://${harbor_hostname}/ghcr-proxy/controlplaneio-fluxcd/charts/flux-operator -n flux-system --create-namespace --wait
           kubectl get pods -n flux-system
+
+          # Deploy FluxInstance custom resource
+          mkdir -p /home/ubuntu/fluxcd
+          echo "${flux_instance_yaml}" | base64 -d > /home/ubuntu/fluxcd/flux-instance.yaml
+          sed -i "s/"FLUXCD_VERSION"/${fluxcd_version}/g" /home/ubuntu/fluxcd/flux-instance.yaml
+          sed -i "s/"HARBOR_HOSTNAME"/${harbor_hostname}/g" /home/ubuntu/fluxcd/flux-instance.yaml
+          sed -i "s/"CLUSTER_SIZE"/${fluxcd_cluster_size}/g" /home/ubuntu/fluxcd/flux-instance.yaml
+          sed -i "s/"STORAGE_CLASS"/${fluxcd_storage_class}/g" /home/ubuntu/fluxcd/flux-instance.yaml
+          sed -i "s/"STORAGE_SIZE"/${fluxcd_storage_size}/g" /home/ubuntu/fluxcd/flux-instance.yaml
+          cat /home/ubuntu/fluxcd/flux-instance.yaml
+          kubectl apply -f /home/ubuntu/fluxcd/flux-instance.yaml
     runcmd:
       - [systemctl, enable, --now, qemu-guest-agent]
       - [bash, /usr/local/bin/apply-static-network.sh]
       - [bash, /usr/local/bin/install-kind-bootstrap.sh]
+      - [systemctl, restart, systemd-resolved]

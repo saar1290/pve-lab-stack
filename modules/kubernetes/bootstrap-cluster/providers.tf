@@ -2,7 +2,7 @@ data "terraform_remote_state" "infra" {
   backend = "local"
 
   config = {
-    path = "${path.root}/../../infra/terraform.tfstate"
+    path = "${path.root}/../../../infrastructure/terraform.tfstate"
   }
 }
 

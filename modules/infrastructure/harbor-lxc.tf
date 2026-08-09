@@ -52,10 +52,20 @@ resource "proxmox_virtual_environment_container" "harbor_lxc" {
       }
     }
 
+    dns {
+      servers = var.nameservers
+      domain  = var.domain
+    }
+
     user_account {
       keys = [trimspace(local.proxmox_ssh_public_key)]
     }
   }
+
+  depends_on = [
+    proxmox_virtual_environment_container.dns_lxc,
+    terraform_data.dns_install
+  ]
 }
 
 # Install Docker and dependencies inside the Harbor LXC container

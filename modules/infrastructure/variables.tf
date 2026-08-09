@@ -124,6 +124,33 @@ variable "default_gateway" {
   type        = string
 }
 
+# DNS variables
+variable "dns_ip" {
+  description = "The IP address for the internal DNS server"
+  type        = string
+}
+
+variable "dns_lxc_cpu_cores" {
+  description = "The number of CPU cores for the DNS LXC container"
+  type        = number
+}
+
+variable "dns_lxc_memory" {
+  description = "The amount of memory (in MB) for the DNS LXC container"
+  type        = number
+}
+
+variable "dns_lxc_disk_size" {
+  description = "The disk size (in GB) for the DNS LXC container"
+  type        = number
+}
+
+variable "nameservers" {
+  description = "List of nameservers for the lab network"
+  type        = list(string)
+  default     = null
+}
+
 # Harbor variables
 locals {
   docker_certs_dir        = "/etc/docker/certs.d/${var.harbor_hostname}"

@@ -13,9 +13,10 @@ resource "terraform_data" "harbor_download" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor/download-harbor.sh"
+    source      = "${path.root}/../scripts/services/harbor/download-harbor.sh"
     destination = "/tmp/download-harbor.sh"
   }
+
   provisioner "remote-exec" {
     inline = [
       "chmod +x /tmp/download-harbor.sh",
@@ -23,9 +24,11 @@ resource "terraform_data" "harbor_download" {
       "/tmp/download-harbor.sh ${self.triggers_replace.harbor_version} ${self.triggers_replace.harbor_installation_dir}"
     ]
   }
+
   lifecycle {
     replace_triggered_by = [random_password.admin_password]
   }
+
   depends_on = [terraform_data.write_harbor_certificates_files]
 }
 
@@ -48,7 +51,7 @@ resource "terraform_data" "harbor_install" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor/install-harbor.sh"
+    source      = "${path.root}/../scripts/services/harbor/install-harbor.sh"
     destination = "/tmp/install-harbor.sh"
   }
 
@@ -82,7 +85,7 @@ resource "terraform_data" "harbor_health_check" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor/harbor-health-check.sh"
+    source      = "${path.root}/../scripts/services/harbor/harbor-health-check.sh"
     destination = "/tmp/harbor-health-check.sh"
   }
 
@@ -107,7 +110,8 @@ resource "random_password" "admin_password" {
   numeric          = true
 
   keepers = {
-    harbor_version = var.harbor_version
+    harbor_ip       = var.harbor_ip
+    harbor_hostname = var.harbor_hostname
   }
 }
 
@@ -127,7 +131,7 @@ resource "terraform_data" "set_harbor_admin_password" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor/set-harbor-admin-password.sh"
+    source      = "${path.root}/../scripts/services/harbor/set-harbor-admin-password.sh"
     destination = "/tmp/set-harbor-admin-password.sh"
   }
 
@@ -159,7 +163,7 @@ resource "terraform_data" "harbor_daemon_setup" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor/install-harbor-service.sh"
+    source      = "${path.root}/../scripts/services/harbor/install-harbor-service.sh"
     destination = "/tmp/install-harbor-service.sh"
   }
 

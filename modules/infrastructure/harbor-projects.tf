@@ -33,7 +33,7 @@ resource "terraform_data" "harbor_cleanup_repos" {
   }
 
   provisioner "file" {
-    source      = "${path.root}/../scripts/harbor/harbor-cleanup-repos.sh"
+    source      = "${path.root}/../scripts/services/harbor/harbor-cleanup-repos.sh"
     destination = "/tmp/harbor-cleanup-repos.sh"
   }
 

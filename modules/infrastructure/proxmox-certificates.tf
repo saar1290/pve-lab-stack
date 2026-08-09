@@ -27,7 +27,10 @@ resource "proxmox_virtual_environment_certificate" "node_proxmox_cert" {
 resource "tls_private_key" "rsa-4096-proxmox" {
   algorithm  = "RSA"
   rsa_bits   = 4096
-  depends_on = [terraform_data.import_ca_to_windows_trusted_root]
+  depends_on = [
+    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.window_set_hosts  
+  ]
 }
 
 # Request certificate for Proxmox VE nodes

@@ -1,0 +1,12 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: bootstrap
+nodes:
+- role: control-plane
+  extraMounts:
+  - hostPath: /usr/local/share/ca-certificates/lab-ca.crt        # Path to the CA cert on your host
+    containerPath: /usr/local/share/ca-certificates/lab-ca.crt # Target path in the node
+- role: worker
+  extraMounts:
+  - hostPath: /usr/local/share/ca-certificates/lab-ca.crt        # Path to the CA cert on your host
+    containerPath: /usr/local/share/ca-certificates/lab-ca.crt # Target path in the node

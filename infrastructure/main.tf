@@ -4,12 +4,6 @@ module "infra" {
   # Network
   subnet = "10.0.0.0/24"
 
-  # Hostnames to set for hosts in the lab environment. These hostnames will be used for DNS resolution and should be unique within the lab network.
-  vault_hostname       = "vault.lab.local"
-  argocd_hostname      = "argo.lab.local"
-  argocd_grpc_hostname = "argocd-grpc.lab.local"
-  ingress_ip           = "10.0.0.200"
-
   # Proxmox
   proxmox_host             = "prox.lab.local"
   proxmox_root_password    = "Pve2025!"
@@ -37,13 +31,26 @@ module "infra" {
   ceph_wal_partition_size = "4GiB"  # The size of the Ceph Write-Ahead Log (WAL) partition. This partition is used to store the WAL for Ceph OSDs, which helps improve write performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
   ceph_db_partition_size  = "36GiB" # The size of the Ceph Database (DB) partition. This partition is used to store the metadata for Ceph OSDs, which helps improve read performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
 
-  # Harbor
+  # dnsmasq LXC container for internal name resolution
+  dns_ip            = "10.0.0.53"
+  dns_lxc_cpu_cores = 1
+  dns_lxc_memory    = 256
+  dns_lxc_disk_size = 10
+  # DNS servers to use for resolving external names. These should be public DNS servers or the DNS servers provided by your ISP. The DNS server IPs should be reachable from the lab network.
+  nameservers = ["10.0.0.53", "8.8.8.8", "8.8.4.4"]
+  # A records to create in the DNSmasq LXC container.
+  vault_hostname       = "vault.lab.local"
+  argocd_hostname      = "argocd.lab.local"
+  argocd_grpc_hostname = "argocd-grpc.lab.local"
+  ingress_ip           = "10.0.0.200"
+
+  # Harbor LXC container for private container registry
   harbor_ip                    = "10.0.0.104"
   harbor_hostname              = "harbor.lab.local"
   default_gateway              = "10.0.0.138"
   lxc_ubuntu_canonical_name    = "resolute raccoon"
   lxc_ubuntu_canonical_version = "26.04"
-  harbor_version               = "v2.14.2"
+  harbor_version               = "v2.15.2"
   harbor_lxc_cpu_cores         = 4
   harbor_lxc_memory            = 6144
   harbor_lxc_disk_size         = 100

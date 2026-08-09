@@ -114,9 +114,40 @@ variable "dns" {
   description = "DNS server IP address for the bootstrap cluster VM"
 }
 
+variable "dns_search_domain" {
+  type        = string
+  description = "Optional DNS search domain for the bootstrap cluster VM"
+  default     = ""
+}
+
 variable "packer_host_ip" {
   type        = string
   description = "IP address of the host running Packer, used for serving cloud-init files"
+}
+
+variable "harbor_hostname" {
+  type        = string
+  description = "Hostname of the Harbor registry for Helm charts"
+}
+
+variable "fluxcd_version" {
+  type        = string
+  description = "Version of FluxCD to install on the bootstrap cluster VM"
+}
+
+variable "fluxcd_cluster_size" {
+  type        = string
+  description = "Size of the FluxCD cluster (e.g., 'small', 'medium', 'large')"
+}
+
+variable "fluxcd_storage_class" {
+  type        = string
+  description = "Storage class for FluxCD persistent volumes"
+}
+
+variable "fluxcd_storage_size" {
+  type        = string
+  description = "Storage size for FluxCD persistent volumes (e.g., '10Gi')"
 }
 
 locals {
@@ -190,6 +221,8 @@ source "proxmox-iso" "bootstrap-cluster" {
   http_content = {
     "/user-data" = templatefile("${path.root}/http/user-data", {
       ssh_public_key_file = file("${pathexpand(var.ssh_public_key_file)}")
+      ca_cert             = base64encode(file("${path.root}/../../../ssl/ca.crt"))
+      kind_cluster_yaml   = base64encode(file("${path.root}/../../bootstrap-cluster/kind/bootstrap-cluster.yaml"))
       kind_version        = var.kind_version
       clusterctl_version  = var.clusterctl_version
       helm_version        = var.helm_version
@@ -199,6 +232,13 @@ source "proxmox-iso" "bootstrap-cluster" {
       ip_address          = var.ip_address
       gateway             = var.gateway
       dns                 = var.dns
+      dns_search_domain   = var.dns_search_domain
+      harbor_hostname     = var.harbor_hostname
+      fluxcd_version       = var.fluxcd_version
+      fluxcd_cluster_size  = var.fluxcd_cluster_size
+      fluxcd_storage_class = var.fluxcd_storage_class
+      fluxcd_storage_size  = var.fluxcd_storage_size
+      flux_instance_yaml    = base64encode(file("${path.root}/../../bootstrap-cluster/flux-cd/controller/deployment.yaml"))
     })
     "/meta-data" = "" # This fulfills the mandatory blank meta-data file rule natively!
   }
