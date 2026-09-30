@@ -1,9 +1,9 @@
 # Proxmox LXC Template container for Harbor registry
 # Unprivileged container with nesting enabled — sufficient for Docker CE
 resource "proxmox_virtual_environment_container" "harbor_lxc" {
-  description   = "Managed by Terraform"
+  description   = "Harbor Container Registry LXC Managed by Terraform"
   node_name     = try(var.pve_nodes[1], var.pve_nodes[0])
-  tags          = ["terraform", "ubuntu-${replace(var.lxc_ubuntu_canonical_version, ".", "-")}", "harbor-${replace(var.harbor_version, ".", "-")}", "lxc"]
+  tags          = ["lxc", "terraform", "ubuntu-${replace(var.lxc_ubuntu_canonical_version, ".", "-")}", "harbor-${replace(var.harbor_version, ".", "-")}"]
   unprivileged  = true
   start_on_boot = true
   started       = true
@@ -81,17 +81,25 @@ resource "terraform_data" "harbor_docker_install" {
     private_key = local.proxmox_ssh_private_key
   }
 
+  provisioner "file" {
+    source      = "${path.root}/../scripts/services/dependencies/install-docker.sh"
+    destination = "/tmp/install-docker.sh"
+  }
+
   provisioner "remote-exec" {
     inline = [
-      "apt-get update -qq",
-      "apt-get install -y ca-certificates curl gnupg dos2unix openssl vim",
-      "install -m 0755 -d /etc/apt/keyrings",
-      "curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg",
-      "chmod a+r /etc/apt/keyrings/docker.gpg",
-      "echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${var.lxc_ubuntu_canonical_name} stable' > /etc/apt/sources.list.d/docker.list",
-      "apt-get update -qq",
-      "apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin",
-      "systemctl enable --now docker"
+      "chmod +x /tmp/install-docker.sh",
+      "dos2unix /tmp/install-docker.sh",
+      "/tmp/install-docker.sh"
+      # "apt-get update -qq",
+      # "apt-get install -y ca-certificates curl gnupg dos2unix openssl vim",
+      # "install -m 0755 -d /etc/apt/keyrings",
+      # "curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg",
+      # "chmod a+r /etc/apt/keyrings/docker.gpg",
+      # "echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${var.lxc_ubuntu_canonical_name} stable' > /etc/apt/sources.list.d/docker.list",
+      # "apt-get update -qq",
+      # "apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin",
+      # "systemctl enable --now docker"
     ]
   }
 

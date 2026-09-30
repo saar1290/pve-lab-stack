@@ -2,7 +2,7 @@ terraform {
   required_providers {
     proxmox = {
       source  = "bpg/proxmox"
-      version = "~> 0.111"
+      version = "~> 0"
     }
     tls = {
       source  = "hashicorp/tls"
@@ -11,6 +11,10 @@ terraform {
     harbor = {
       source  = "goharbor/harbor"
       version = "~> 3.11"
+    }
+    talos = {
+      source  = "siderolabs/talos"
+      version = "~> 0"
     }
   }
 }

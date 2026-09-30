@@ -103,7 +103,7 @@ resource "terraform_data" "harbor_health_check" {
 # Generate random password for Harbor admin user
 resource "random_password" "admin_password" {
   length           = 16
-  special          = true
+  special          = false
   override_special = "@#%+=-" # bash/JSON-safe chars to meet Harbor v2.14+ password policy
   upper            = true
   lower            = true

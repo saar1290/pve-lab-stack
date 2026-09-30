@@ -16,9 +16,9 @@ locals {
 
 # LXC container for dnsmasq internal DNS server
 resource "proxmox_virtual_environment_container" "dns_lxc" {
-  description  = "Managed by Terraform"
-  node_name    = var.pve_nodes[0]
-  tags         = ["terraform", "ubuntu", "dns"]
+  description  = "DNS Server LXC Managed by Terraform"
+  node_name    = try(var.pve_nodes[1], var.pve_nodes[0])
+  tags         = ["lxc", "terraform", "ubuntu", "dns"]
   unprivileged = true
 
   features {

@@ -46,13 +46,6 @@ variable "ca_early_renewal_hours" {
 }
 
 # Infrastructure variables
-locals {
-  proxmox_ssh_private_key = file(pathexpand(var.pve_ssh_private_key_path))
-  proxmox_ssh_public_key  = file(pathexpand(var.pve_ssh_public_key_path))
-  nodes_san_dns_names     = [for node in var.pve_nodes : "${node}.${var.domain}"]
-  join_nodes              = slice(var.pve_ips, 1, length(var.pve_ips))
-}
-
 variable "pve_ssh_private_key_path" {
   description = "The path to the private SSH key for Proxmox VE nodes"
   type        = string
@@ -152,15 +145,6 @@ variable "nameservers" {
 }
 
 # Harbor variables
-locals {
-  docker_certs_dir        = "/etc/docker/certs.d/${var.harbor_hostname}"
-  harbor_lxc_name         = "harbor"
-  harbor_data_location    = "~/harbor-data"
-  harbor_installation_dir = "~/harbor"
-  default_admin_password  = "Harbor12345"
-  ssl_certs_dir           = "${path.root}/../../ssl"
-}
-
 variable "harbor_ip" {
   description = "The IP address for the Harbor registry"
   type        = string
@@ -235,4 +219,19 @@ variable "vault_hostname" {
 variable "ingress_ip" {
   description = "The IP address for the ingress controller"
   type        = string
+}
+
+variable "talos_version" {
+  description = "The version of Talos to use for the control plane nodes"
+  type        = string
+}
+
+variable "talos_control_plane_disk_size" {
+  description = "The disk size (in GB) for the Talos control plane nodes"
+  type        = number
+}
+
+variable "talos_worker_disk_size" {
+  description = "The disk size (in GB) for the Talos worker nodes"
+  type        = number
 }

@@ -11,6 +11,6 @@ resource "proxmox_download_file" "ubuntu_lxc_image" {
     terraform_data.install_ceph,
     terraform_data.create_cephfs,
     terraform_data.configure_ceph,
-    terraform_data.cephfs_shares_storage
+    terraform_data.cephfs_shared_storage
   ]
 }

@@ -68,8 +68,10 @@ resource "proxmox_ceph_pool" "vm_datastore" {
   node_name = var.pve_nodes[0]
   name      = var.vm_datastore
 
-  add_storages    = true
-  remove_storages = true
+  add_storages     = true
+  remove_storages  = true
+  remove_ecprofile = true
+  force_destroy    = true
 
   application       = "rbd"
   size              = 3
@@ -106,12 +108,19 @@ resource "terraform_data" "create_cephfs" {
     ]
   }
 
+  provisioner "remote-exec" {
+    when = destroy
+    inline = [
+      "if ceph fs ls 2>/dev/null | grep -qw '${self.triggers_replace.image_datastore}'; then pveceph fs destroy '${self.triggers_replace.image_datastore}' --remove-storages --remove-pools; else echo 'CephFS ${self.triggers_replace.image_datastore} is already absent'; fi"
+    ]
+  }
+
   depends_on = [
     proxmox_ceph_pool.vm_datastore
   ]
 }
 
-resource "terraform_data" "cephfs_shares_storage" {
+resource "terraform_data" "cephfs_shared_storage" {
   count = var.ceph_enabled ? 1 : 0
 
   triggers_replace = {
@@ -130,10 +139,17 @@ resource "terraform_data" "cephfs_shares_storage" {
 
   provisioner "remote-exec" {
     inline = [
-      "echo 'Creating CephFS shares storage on bootstrap node ${self.triggers_replace.bootstrap_node}...'",
+      "echo 'Creating CephFS shared storage on bootstrap node ${self.triggers_replace.bootstrap_node}...'",
       "echo 'Waiting for 10 seconds to allow the CephFS to stabilize...'",
       "sleep 10",
-      "if ! pvesm status | grep -qw ${self.triggers_replace.image_datastore}; then pvesm add cephfs ${self.triggers_replace.image_datastore} --fs-name ${self.triggers_replace.image_datastore} --content iso,vztmpl,backup,snippets,import --path /mnt/pve/${self.triggers_replace.image_datastore}; else echo 'CephFS shares storage ${self.triggers_replace.image_datastore} already exists'; fi"
+      "if ! pvesm status | grep -qw ${self.triggers_replace.image_datastore}; then pvesm add cephfs ${self.triggers_replace.image_datastore} --fs-name ${self.triggers_replace.image_datastore} --content iso,vztmpl,backup,snippets,import --path /mnt/pve/${self.triggers_replace.image_datastore}; else echo 'CephFS shared storage ${self.triggers_replace.image_datastore} already exists'; fi"
+    ]
+  }
+
+  provisioner "remote-exec" {
+    when = destroy
+    inline = [
+      "if pvesm status 2>/dev/null | grep -qw '${self.triggers_replace.image_datastore}'; then pvesm remove '${self.triggers_replace.image_datastore}'; else echo 'CephFS shared storage ${self.triggers_replace.image_datastore} is already absent'; fi"
     ]
   }
 

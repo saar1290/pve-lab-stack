@@ -27,9 +27,7 @@ resource "terraform_data" "create_cluster" {
     inline = [
       "chmod +x /tmp/create_cluster.sh",
       "chmod +x /tmp/cleanup_cluster.sh",
-      "/tmp/create_cluster.sh ${self.triggers_replace.cluster_name} ${self.triggers_replace.bootstrap_node_ip}",
-      "echo 'Sleeping for 10 seconds to allow the cluster to stabilize...'",
-      "sleep 10",
+      "/tmp/create_cluster.sh ${self.triggers_replace.cluster_name} ${self.triggers_replace.bootstrap_node_ip}"
     ]
   }
 
@@ -57,6 +55,12 @@ resource "terraform_data" "bootstrap_cluster_destroy" {
     host        = self.output.bootstrap_node_ip
     private_key = self.output.private_key
     agent       = false
+  }
+
+  provisioner "file" {
+    when        = destroy
+    source      = "${path.root}/../scripts/proxmox/cluster/cleanup_cluster.sh"
+    destination = "/tmp/cleanup_cluster.sh"
   }
 
   provisioner "file" {

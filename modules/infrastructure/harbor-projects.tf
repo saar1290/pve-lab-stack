@@ -7,10 +7,11 @@ resource "harbor_project" "project" {
 }
 
 resource "harbor_project" "proxy_project" {
-  for_each    = { for repo in var.remote_repositories : repo.project_name => repo }
-  name        = each.value.project_name
-  public      = true
-  registry_id = tonumber(element(split("/", harbor_registry.docker_proxy[each.key].id), length(split("/", harbor_registry.docker_proxy[each.key].id)) - 1))
+  for_each      = { for repo in var.remote_repositories : repo.project_name => repo }
+  name          = each.value.project_name
+  public        = true
+  force_destroy = true
+  registry_id   = tonumber(element(split("/", harbor_registry.docker_proxy[each.key].id), length(split("/", harbor_registry.docker_proxy[each.key].id)) - 1))
 
   depends_on = [harbor_registry.docker_proxy]
 }
@@ -33,6 +34,7 @@ resource "terraform_data" "harbor_cleanup_repos" {
   }
 
   provisioner "file" {
+    when        = destroy
     source      = "${path.root}/../scripts/services/harbor/harbor-cleanup-repos.sh"
     destination = "/tmp/harbor-cleanup-repos.sh"
   }
