@@ -10,7 +10,6 @@ param (
     [Parameter(Mandatory=$true)]
     [string]$HarborIP,
     [Parameter(Mandatory=$true)]
-    [AllowEmptyString()]
     [string]$ArgoCDHostname,
     [Parameter(Mandatory=$true)]
     [string]$ArgoCDGrpcHostname,
@@ -26,11 +25,16 @@ param (
 
 $hostsFile = "C:\Windows\System32\drivers\etc\hosts"
 
+# One-time backup so entries can always be recovered if something goes wrong.
+$hostsBackup = "$hostsFile.bak"
+if (!(Test-Path $hostsBackup)) {
+    Copy-Item -Path $hostsFile -Destination $hostsBackup
+    Write-Host "Backed up hosts file to $hostsBackup"
+}
+
 # Split comma-separated strings into arrays
 $PVENodesList = $PVENodes -split ','
 $PVEIPsList   = $PVEIPs   -split ','
-$TalosNodesList = $TalosNodes -split ','
-$TalosIPsList   = $TalosIPs   -split ','
 
 # --- Run as Administrator Check ---
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -41,20 +45,38 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 }
 
 function Add-HostEntry([string]$ip, [string]$hostname) {
+    $pattern = "^\s*\S+\s+$([regex]::Escape($hostname))\s*$"
+
+    $matchIndex = -1
+    for ($i = 0; $i -lt $script:hostsLines.Count; $i++) {
+        if ($script:hostsLines[$i] -match $pattern) {
+            $matchIndex = $i
+            break
+        }
+    }
+
     $entry = "$ip`t$hostname"
-    $hostsContent = Get-Content -Path $hostsFile -Raw
-    if ($hostsContent -match [regex]::Escape($hostname)) {
-        Write-Host "Entry for '$hostname' already exists, skipping."
-        return
+    if ($matchIndex -ge 0) {
+        if ($script:hostsLines[$matchIndex] -eq $entry) {
+            Write-Host "Entry for '$hostname' already up to date, skipping."
+            return
+        }
+        Write-Host "Replacing existing entry for '$hostname' with '$entry'."
+        $script:hostsLines[$matchIndex] = $entry
+    } else {
+        Write-Host "Adding missing entry '$entry'."
+        $script:hostsLines += $entry
     }
-    try {
-        Add-Content -Path $hostsFile -Value $entry -ErrorAction Stop
-        Write-Host "Successfully added '$entry' to the hosts file."
-    }
-    catch {
-        Write-Error "Failed to add entry '$entry' to hosts file: $_"
-    }
+    $script:hostsChanged = $true
 }
+
+# --- Look up the current hosts file once; every entry below is added/replaced ---
+# in-memory and written back in a single pass. Lines that are not explicitly
+# targeted by Add-HostEntry (e.g. localhost, comments) are never touched.
+$hostsRaw            = Get-Content -Path $hostsFile -Raw
+$hostsEol            = if ($hostsRaw -match "`r`n") { "`r`n" } else { "`n" }
+$script:hostsLines   = @($hostsRaw -split "`r?`n")
+$script:hostsChanged = $false
 
 # --- Add Host Entries ---
 if ($PROXMoxHost) {
@@ -79,4 +101,17 @@ if ($ArgoCDGrpcHostname -and $IngressIP) {
 
 if ($VaultHostname -and $IngressIP) {
     Add-HostEntry $IngressIP $VaultHostname
+}
+
+# --- Write back only if something actually changed ---
+if ($hostsChanged) {
+    try {
+        Set-Content -Path $hostsFile -Value ($hostsLines -join $hostsEol) -NoNewline -ErrorAction Stop
+        Write-Host "Hosts file updated successfully."
+    }
+    catch {
+        Write-Error "Failed to write hosts file: $_"
+    }
+} else {
+    Write-Host "No changes needed - hosts file already up to date."
 }

@@ -69,6 +69,15 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
         Write-Host "Creating VM: $vmName..." -ForegroundColor Gray
         New-VM -Name $vmName -MemoryStartupBytes $vmMemory -Path $vmPath -Generation $vmGeneration
     }
+
+    # Disable Dynamic Memory so the VM uses its configured startup memory
+    $vmMemorySettings = Get-VMMemory -VMName $vmName
+    if ($vmMemorySettings.DynamicMemoryEnabled) {
+        Write-Host "Disabling Dynamic Memory..." -ForegroundColor Gray
+        Set-VMMemory -VMName $vmName -DynamicMemoryEnabled $false
+    } else {
+        Write-Host "Dynamic Memory is already disabled. Skipping." -ForegroundColor Yellow
+    }
     
     # 2. Set Processor Count
     $vmProc = Get-VMProcessor -VMName $vmName

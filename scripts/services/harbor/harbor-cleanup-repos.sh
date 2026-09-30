@@ -23,19 +23,44 @@ fi
 
 BASE_URL="https://${HARBOR_HOSTNAME}"
 PAGE_SIZE=100
+delete_failed=0
 
 echo "Starting Harbor repository cleanup on ${BASE_URL} ..."
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
+repository_exists() {
+  local project_name="$1"
+  local full_name="$2"
+  local page=1
+
+  while true; do
+    local repos
+    repos=$(curl -k -fsS -u "admin:${ADMIN_PASSWORD}" \
+      "${BASE_URL}/api/v2.0/projects/${project_name}/repositories?page=${page}&page_size=${PAGE_SIZE}") || return 2
+
+    if echo "$repos" | jq -e --arg full_name "$full_name" 'any(.[]; .name == $full_name)' > /dev/null; then
+      return 0
+    fi
+
+    local count
+    count=$(echo "$repos" | jq '. | length') || return 2
+    if [ "$count" -lt "$PAGE_SIZE" ]; then
+      return 1
+    fi
+
+    page=$((page + 1))
+  done
+}
+
 delete_repos_in_project() {
   local project_name="$1"
-  local repo_page=1
+  local project_failed=0
 
   while true; do
     local repos
     repos=$(curl -k -s -u "admin:${ADMIN_PASSWORD}" \
-      "${BASE_URL}/api/v2.0/projects/${project_name}/repositories?page=${repo_page}&page_size=${PAGE_SIZE}")
+      "${BASE_URL}/api/v2.0/projects/${project_name}/repositories?page=1&page_size=${PAGE_SIZE}")
 
     local repo_count
     repo_count=$(echo "$repos" | jq '. | length')
@@ -51,24 +76,51 @@ delete_repos_in_project() {
       # Strip the leading "<project_name>/" prefix
       local repo_name="${full_name#${project_name}/}"
       # URL-encode "/" for nested image paths
-      local encoded_repo
-      encoded_repo=$(echo "$repo_name" | sed 's|/|%2F|g')
-
+      local encoded_repo="${repo_name//\//%2F}"
+      local response_file
+      response_file=$(mktemp)
       local http_code
-      http_code=$(curl -k -s -o /dev/null -w "%{http_code}" \
+      http_code=$(curl -k -sS -o "$response_file" -w "%{http_code}" \
         -X DELETE -u "admin:${ADMIN_PASSWORD}" \
         "${BASE_URL}/api/v2.0/projects/${project_name}/repositories/${encoded_repo}")
+
+      # Some Harbor deployments decode encoded slashes before routing; retry
+      # nested repository names with the slash encoded twice.
+      if [ "$http_code" -eq 404 ] && [[ "$repo_name" == */* ]]; then
+        encoded_repo="${repo_name//\//%252F}"
+        http_code=$(curl -k -sS -o "$response_file" -w "%{http_code}" \
+          -X DELETE -u "admin:${ADMIN_PASSWORD}" \
+          "${BASE_URL}/api/v2.0/projects/${project_name}/repositories/${encoded_repo}")
+      fi
 
       if [ "$http_code" -eq 200 ] || [ "$http_code" -eq 202 ]; then
         echo "  Deleted: ${full_name} ✅"
       elif [ "$http_code" -eq 404 ]; then
-        echo "  Already gone: ${full_name} (404) ⚠️"
+        repository_exists "$project_name" "$full_name"
+        local exists_status=$?
+
+        if [ "$exists_status" -eq 1 ]; then
+          echo "  Already gone: ${full_name} (confirmed by Harbor) ⚠️"
+        else
+          echo "  Failed to delete: ${full_name} (DELETE returned 404; repository still exists or verification failed) ❌"
+          echo "  Harbor response: $(cat "$response_file")" >&2
+          echo "  Request path: /api/v2.0/projects/${project_name}/repositories/${encoded_repo}" >&2
+          delete_failed=1
+          project_failed=1
+        fi
       else
         echo "  Failed to delete: ${full_name} (HTTP ${http_code}) ❌"
+        echo "  Harbor response: $(cat "$response_file")" >&2
+        echo "  Request path: /api/v2.0/projects/${project_name}/repositories/${encoded_repo}" >&2
+        delete_failed=1
+        project_failed=1
       fi
+      rm -f "$response_file"
     done < <(echo "$repos" | jq -r '.[].name')
 
-    repo_page=$((repo_page + 1))
+    if [ "$project_failed" -ne 0 ]; then
+      break
+    fi
   done
 }
 
@@ -93,5 +145,9 @@ while true; do
 
   project_page=$((project_page + 1))
 done
+
+if [ "$delete_failed" -ne 0 ]; then
+  exit 1
+fi
 
 echo "Harbor repository cleanup completed 🧹"

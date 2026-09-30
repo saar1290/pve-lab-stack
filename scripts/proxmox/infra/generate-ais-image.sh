@@ -7,8 +7,8 @@ version="${1}"
 iso_base_url="${PVE_ISO_BASE_URL:-http://download.proxmox.com/iso}"
 oem_iso_url="$iso_base_url/proxmox-ve_$version.iso"
 oem_iso_sha_url="$iso_base_url/SHA256SUMS"
-ais_answer_file_dir="./pve-ais"
-ais_image_dir="./pve-ais-image"
+ais_answer_file_dir="$(pwd)/pve-ais"
+ais_image_dir="$(pwd)/pve-ais-image"
 oem_iso_path="$ais_image_dir/proxmox-ve_$version.iso"
 sha_file_path="$ais_image_dir/SHA256SUMS"
 
@@ -87,7 +87,7 @@ generate_ais_image() {
     local output_iso="$2"
 
     echo "Generating AIS image for answer file: $answer_file ⚙️"
-    proxmox-auto-install-assistant prepare-iso "$oem_iso_path" --fetch-from iso --answer-file "$answer_file" --output "$output_iso" --on-first-boot ./scripts/ais-first-on-boot.sh
+    proxmox-auto-install-assistant prepare-iso "$oem_iso_path" --fetch-from iso --answer-file "$answer_file" --output "$output_iso" --on-first-boot ./scripts/proxmox/infra/ais-first-on-boot.sh
 }
 
 prerequisites() {
@@ -118,7 +118,7 @@ prerequisites() {
 
 if [ -z "$version" ]; then
     echo "Usage: $0 <Proxmox version>"
-    echo "Example: $0 9.2-1"
+    echo "Example: $0 9.1-1"
     exit 1
 fi
 
