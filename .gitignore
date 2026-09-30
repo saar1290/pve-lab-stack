@@ -20,3 +20,6 @@ SHA256SUMS
 # Ignore Packer files
 packer_cache/
 download_cache/
+    
+# Ignore clusterctl YAML configuration
+kubernetes/management-cluster/capmox/clusterctl.yaml
