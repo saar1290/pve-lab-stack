@@ -36,8 +36,10 @@ module "infra" {
   dns_lxc_cpu_cores = 1
   dns_lxc_memory    = 256
   dns_lxc_disk_size = 10
+
   # DNS servers to use for resolving external names. These should be public DNS servers or the DNS servers provided by your ISP. The DNS server IPs should be reachable from the lab network.
-  nameservers = ["10.0.0.53", "8.8.8.8", "8.8.4.4"]
+  nameservers = ["10.0.0.53", "10.0.0.138", "8.8.8.8"]
+
   # A records to create in the DNSmasq LXC container.
   vault_hostname       = "vault.lab.local"
   argocd_hostname      = "argocd.lab.local"
@@ -68,4 +70,9 @@ module "infra" {
     { name = "ecr-public.aws.com", provider = "docker-registry", endpoint = "https://ecr-public.aws.com", project_name = "ecr-proxy" },
     { name = "registry.k8s.io", provider = "docker-registry", endpoint = "https://registry.k8s.io", project_name = "k8s-proxy" },
   ]
+
+  # Talos VM Templates Configuration
+  talos_version                 = "v1.14.1"
+  talos_control_plane_disk_size = "20"
+  talos_worker_disk_size        = "20"
 }
