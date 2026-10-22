@@ -2,7 +2,7 @@ module "talos_cluster" {
   source             = "../../modules/kubernetes/talos-cluster"
   cluster_name       = "talos-lab"
   github_username    = "saar1290"
-  kubernetes_version = "1.37.0"
+  kubernetes_version = "1.37.1"
   talos_version      = "v1.14.1"
   api_server_address = "10.0.0.200"
   vip_range          = "10.0.0.210-10.0.0.230"

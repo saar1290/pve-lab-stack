@@ -125,6 +125,13 @@ autoinstall:
 
           # Force restart of systemd-resolved to ensure DNS changes take effect
           systemctl restart systemd-resolved
+          
+          # Configuring time
+          timedatectl set-ntp true
+          timedatectl set-timezone ${timezone}
+          chronyc tracking
+          chronyc makestep
+          date -R
 
           # Install Docker and required tools
           export DEBIAN_FRONTEND=noninteractive
@@ -250,9 +257,14 @@ autoinstall:
           
           # Login to argocd using GRPCRoute
           argocd login argocd-grpc.${dns_search_domain} --username admin --password $(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)
-
+          
           # Add repository credentials
-          argocd repocreds add https://github.com/${github_user}/pve-lab-stack --bearer-token ${github_token}
+          echo "Adding GitHub repository credentials to Argo CD"
+          echo "${github_private_key}" | base64 -d > /home/ubuntu/.github-app/private-key.pem
+          argocd repo add https://github.com/${github_user}/pve-lab-stack \
+            --github-app-id ${github_app_id} \
+            --github-app-installation-id ${github_installation_id} \
+            --github-app-private-key-path /home/ubuntu/.github-app/private-key.pem
 
           # Add management cluster as a cluster to Argo CD
           echo "${management_cluster_kubeconfig}" | base64 -d > /home/ubuntu/.kube/management-cluster.yaml

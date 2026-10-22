@@ -155,10 +155,14 @@ variable "github_user" {
   description = "GitHub username for accessing private repositories"
 }
 
-variable "github_token" {
+variable "github_app_id" {
   type        = string
-  description = "GitHub personal access token for accessing private repositories"
-  sensitive   = true
+  description = "GitHub App ID for accessing private repositories"
+}
+
+variable "github_installation_id" {
+  type        = string
+  description = "GitHub App installation ID for accessing private repositories"
 }
 
 locals {
@@ -256,7 +260,9 @@ source "proxmox-iso" "argocd-cluster" {
       dns_search_domain                = var.dns_search_domain
       harbor_hostname                  = var.harbor_hostname
       github_user                      = var.github_user
-      github_token                     = var.github_token
+      github_app_id                    = var.github_app_id
+      github_installation_id           = var.github_installation_id
+      github_private_key               = base64encode(file("${path.root}/../../../ssl/github-app-private-key.pem"))
     })
     "/meta-data" = "" # This fulfills the mandatory blank meta-data file rule natively!
   }

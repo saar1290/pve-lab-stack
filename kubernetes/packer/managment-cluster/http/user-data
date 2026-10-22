@@ -121,7 +121,14 @@ autoinstall:
 
           # Force restart of systemd-resolved to ensure DNS changes take effect
           systemctl restart systemd-resolved
-
+          
+          # Configuring time
+          timedatectl set-ntp true
+          timedatectl set-timezone ${timezone}
+          chronyc tracking
+          chronyc makestep
+          date -R
+          
           # Install Docker and required tools
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq

@@ -41,9 +41,12 @@ spec:
   destinations:
     - namespace: 'talos-system'
       name: 'management-cluster'
-  namespaceResourceBlacklist:
-  - group: '*'
-    kind: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
 YAML
   )
 
