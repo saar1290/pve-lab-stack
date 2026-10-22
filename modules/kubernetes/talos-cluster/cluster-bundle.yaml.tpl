@@ -85,6 +85,20 @@ spec:
             extraArgs:
               cloud-provider: external
         - |
+            machine:
+              features:
+                kubernetesTalosAPIAccess:
+                  enabled: true
+                  allowedRoles:
+                    - os:reader
+                  allowedKubernetesNamespaces:
+                    - kube-system
+            cluster:
+              externalCloudProvider:
+                enabled: true
+                manifests:
+                  - https://raw.githubusercontent.com/siderolabs/talos-cloud-controller-manager/v1.14.0/docs/deploy/cloud-controller-manager.yml
+        - |
             apiVersion: v1alpha1
             kind: KubeFlannelCNIConfig
             kubeNetworkPoliciesEnabled: true
