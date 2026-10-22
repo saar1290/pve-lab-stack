@@ -1,0 +1,16 @@
+nginxGateway:
+  image:
+    repository: "harbor_hostname/ghcr-proxy/nginx/nginx-gateway-fabric"
+  productTelemetry:
+    enable: false # optional, stops usage telemetry in a lab
+
+nginx:
+  image:
+    repository: "harbor_hostname/ghcr-proxy/nginx/nginx-gateway-fabric/nginx"
+  kind: daemonSet
+  service:
+    type: ClusterIP # default is LoadBalancer, which would sit Pending
+  container:
+    hostPorts:
+    - port: 443
+      containerPort: 443

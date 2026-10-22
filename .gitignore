@@ -1,7 +1,8 @@
 # Ignore Terraform files
 .terraform.lock.hcl
 .terraform*
-terraform*
+terraform.tfstate
+terraform.tfstate.backup
 
 # Ignore SSL certificates and keys
 ssl/*
@@ -20,6 +21,7 @@ SHA256SUMS
 # Ignore Packer files
 packer_cache/
 download_cache/
-    
+kubeconfig/
+
 # Ignore clusterctl YAML configuration
 kubernetes/management-cluster/capmox/clusterctl.yaml

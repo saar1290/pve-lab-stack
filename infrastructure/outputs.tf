@@ -19,14 +19,6 @@ output "proxmox_root_password" {
   value = module.infra.proxmox_root_password
 }
 
-output "proxmox_ssh_private_key" {
-  value = module.infra.proxmox_ssh_private_key
-}
-
-output "proxmox_ssh_public_key" {
-  value = module.infra.proxmox_ssh_public_key
-}
-
 output "default_gateway" {
   value = module.infra.default_gateway
 }
@@ -53,4 +45,8 @@ output "lxc_ubuntu_canonical_version" {
 
 output "harbor_hostname" {
   value = module.infra.harbor_hostname
+}
+
+output "harbor_password" {
+  value = nonsensitive(module.infra.harbor_password)
 }

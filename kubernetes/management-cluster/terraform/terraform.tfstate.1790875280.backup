@@ -1,0 +1,146 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.3",
+  "serial": 1,
+  "lineage": "49a0fd95-4dee-8370-a80b-8c336ce07915",
+  "outputs": {},
+  "resources": [
+    {
+      "module": "module.management_cluster",
+      "mode": "data",
+      "type": "terraform_remote_state",
+      "name": "infra",
+      "provider": "provider[\"terraform.io/builtin/terraform\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "backend": "local",
+            "config": {
+              "value": {
+                "path": "./../../../infrastructure/terraform.tfstate"
+              },
+              "type": [
+                "object",
+                {
+                  "path": "string"
+                }
+              ]
+            },
+            "defaults": null,
+            "outputs": {
+              "value": {
+                "default_gateway": "10.0.0.138",
+                "domain": "lab.local",
+                "harbor_hostname": "harbor.lab.local",
+                "image_datastore": "shared-fs",
+                "lxc_ubuntu_canonical_version": "26.04",
+                "nameservers": [
+                  "10.0.0.53",
+                  "10.0.0.138",
+                  "8.8.8.8"
+                ],
+                "proxmox_host": "prox.lab.local",
+                "proxmox_root_password": "Pve2025!",
+                "proxmox_ssh_private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACBeRyhalm4Roa48BrnALuZR/Vm/wTEQIZflo2UCyARL4wAAAJhNKjsBTSo7\nAQAAAAtzc2gtZWQyNTUxOQAAACBeRyhalm4Roa48BrnALuZR/Vm/wTEQIZflo2UCyARL4w\nAAAEDywbHkcIHBhITrzZr+a7PidfPjGSO2wR0egpFw/SG3Fl5HKFqWbhGhrjwGucAu5lH9\nWb/BMRAhl+WjZQLIBEvjAAAAEXNhYXJib3NAZ21haWwuY29tAQIDBA==\n-----END OPENSSH PRIVATE KEY-----\n",
+                "proxmox_ssh_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF5HKFqWbhGhrjwGucAu5lH9Wb/BMRAhl+WjZQLIBEvj saarbos@gmail.com\r\n",
+                "pve_bootstrap_node": "pve-node1",
+                "pve_ips": [
+                  "10.0.0.100",
+                  "10.0.0.101",
+                  "10.0.0.102"
+                ],
+                "pve_nodes": [
+                  "pve-node1",
+                  "pve-node2",
+                  "pve-node3"
+                ],
+                "vm_datastore": "k8s-storage"
+              },
+              "type": [
+                "object",
+                {
+                  "default_gateway": "string",
+                  "domain": "string",
+                  "harbor_hostname": "string",
+                  "image_datastore": "string",
+                  "lxc_ubuntu_canonical_version": "string",
+                  "nameservers": [
+                    "list",
+                    "string"
+                  ],
+                  "proxmox_host": "string",
+                  "proxmox_root_password": "string",
+                  "proxmox_ssh_private_key": "string",
+                  "proxmox_ssh_public_key": "string",
+                  "pve_bootstrap_node": "string",
+                  "pve_ips": [
+                    "list",
+                    "string"
+                  ],
+                  "pve_nodes": [
+                    "list",
+                    "string"
+                  ],
+                  "vm_datastore": "string"
+                }
+              ]
+            },
+            "workspace": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "module": "module.management_cluster",
+      "mode": "managed",
+      "type": "proxmox_cloned_vm",
+      "name": "management_cluster_clone",
+      "provider": "module.management_cluster.provider[\"registry.terraform.io/bpg/proxmox\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "cdrom": null,
+            "clone": {
+              "bandwidth_limit": null,
+              "full": true,
+              "pool_id": null,
+              "retries": 3,
+              "snapshot_name": null,
+              "source_node_name": null,
+              "source_vm_id": 102,
+              "target_datastore": null,
+              "target_format": null
+            },
+            "cpu": null,
+            "delete": null,
+            "delete_unreferenced_disks_on_destroy": false,
+            "description": "Kind management cluster VM for CAPMOX lab environment",
+            "disk": null,
+            "id": 103,
+            "memory": null,
+            "name": "kind-management-cluster",
+            "network": null,
+            "node_name": "pve-node1",
+            "purge_on_destroy": true,
+            "rng": null,
+            "started": true,
+            "stop_on_destroy": true,
+            "tags": null,
+            "timeouts": null,
+            "vga": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "dependencies": [
+            "module.management_cluster.data.terraform_remote_state.infra"
+          ]
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

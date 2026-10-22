@@ -1,9 +1,0 @@
-apiVersion: proxmox.alperen.cloud/v1alpha1
-kind: ProxmoxConnection
-metadata:
-  name: proxmox-connection-sample
-spec:
-  endpoint: "10.0.0.100:8006"
-  username: "root@pam"
-  password: "Pve2025!"
-  insecureSkipVerify: true

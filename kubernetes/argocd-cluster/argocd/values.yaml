@@ -1,0 +1,60 @@
+global:
+  domain: "argocd.dns_search_domain"
+  image:
+    repository: "harbor_hostname/quay-proxy/argoproj/argocd"
+  # Add the lab CA next to the image's public CA bundle; mounting over the
+  # whole directory would drop public roots (e.g. GitHub) and break git fetches.
+  extraVolumeMounts:
+    - name: lab-ca
+      mountPath: /etc/ssl/certs/lab-ca.crt
+      subPath: lab-ca.crt
+      readOnly: true
+  extraVolumes:
+    - name: lab-ca
+      configMap:
+        name: lab-ca
+        items:
+          - key: ca.crt
+            path: lab-ca.crt
+
+configs:
+  params:
+    server.insecure: true
+  cm:
+    create: true
+    url: "https://argocd.dns_search_domain"
+    exec.enabled: true
+    timeout.reconciliation: 30s
+    statusbadge.enabled: true
+  rbac:
+    create: true
+
+controller:
+  replicas: 1
+
+applicationSet:
+  replicas: 1
+
+repoServer:
+  replicas: 1
+
+server:
+  httproute:
+    enabled: true
+    hostnames:
+      - "argocd.dns_search_domain"
+    parentRefs:
+      - name: global-gateway
+        namespace: nginx-gateway
+        sectionName: https
+  grpcroute:
+    enabled: true
+    hostnames:
+      - "argocd-grpc.dns_search_domain"
+    parentRefs:
+      - name: global-gateway
+        namespace: nginx-gateway
+        sectionName: https
+    rules:
+      - matches:
+          - {}

@@ -1,0 +1,90 @@
+variable "cluster_name" {
+  type        = string
+  description = "The name of the Kubernetes cluster"
+}
+
+variable "api_server_address" {
+  type        = string
+  description = "The address of the Kubernetes API server"
+}
+
+variable "kubernetes_version" {
+  type        = string
+  description = "The version of Kubernetes to deploy"
+}
+
+variable "vip_range" {
+  type        = string
+  description = "The range of VIP addresses for the Kubernetes cluster"
+}
+
+variable "vip_prefix" {
+  type        = number
+  description = "The prefix for VIP addresses in the Kubernetes cluster"
+}
+
+variable "talos_version" {
+  type        = string
+  description = "The version of Talos to deploy in the Kubernetes cluster"
+}
+
+variable "cp_replicas" {
+  type        = number
+  description = "The number of control plane node replicas"
+}
+
+variable "cp_cores" {
+  type        = number
+  description = "The number of CPU cores for the control plane nodes"
+}
+
+variable "cp_memory" {
+  type        = number
+  description = "The amount of memory (in MB) for the control plane nodes"
+}
+
+variable "cp_disk_size" {
+  type        = number
+  description = "The disk size (in GB) for the control plane nodes"
+}
+
+variable "cp_vmtmpl_id" {
+  type        = number
+  description = "The ID of the VM template for the control plane nodes"
+}
+
+variable "worker_replicas" {
+  type        = number
+  description = "The number of worker node replicas"
+}
+
+variable "worker_cores" {
+  type        = number
+  description = "The number of CPU cores for the worker nodes"
+}
+
+variable "worker_memory" {
+  type        = number
+  description = "The amount of memory (in MB) for the worker nodes"
+}
+
+variable "worker_disk_size" {
+  type        = number
+  description = "The disk size (in GB) for the worker nodes"
+}
+
+variable "worker_vmtmpl_id" {
+  type        = number
+  description = "The ID of the VM template for the worker nodes"
+}
+
+variable "github_username" {
+  type        = string
+  description = "The GitHub username for the repository"
+}
+
+variable "harbor_password" {
+  type        = string
+  description = "The password for the Harbor registry"
+  sensitive   = true
+}

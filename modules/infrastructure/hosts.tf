@@ -7,14 +7,17 @@ resource "terraform_data" "window_set_hosts" {
     harbor_ip            = var.harbor_ip
     argocd_hostname      = var.argocd_hostname
     argocd_grpc_hostname = var.argocd_grpc_hostname
+    management_hostname  = var.management_hostname
+    management_ip        = var.management_ip
     vault_hostname       = var.vault_hostname
-    ingress_ip           = var.ingress_ip
+    vault_ip             = var.vault_ip
+    argocd_ip            = var.argocd_ip
     domain               = var.domain
   }
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
     working_dir = "${path.root}/.."
-    command     = "& './scripts/services/add-hosts.ps1' -PROXMoxHost '${self.triggers_replace.proxmox_host}' -PVENodes '${self.triggers_replace.pve_nodes}' -PVEIPs '${self.triggers_replace.pve_ips}' -HarborHostname '${self.triggers_replace.harbor_hostname}' -HarborIP '${self.triggers_replace.harbor_ip}' -ArgoCDHostname '${self.triggers_replace.argocd_hostname}' -ArgoCDGrpcHostname '${self.triggers_replace.argocd_grpc_hostname}' -VaultHostname '${self.triggers_replace.vault_hostname}' -IngressIP '${self.triggers_replace.ingress_ip}' -Domain '${self.triggers_replace.domain}'"
+    command     = "& './scripts/services/add-hosts.ps1' -PROXMoxHost '${self.triggers_replace.proxmox_host}' -PVENodes '${self.triggers_replace.pve_nodes}' -PVEIPs '${self.triggers_replace.pve_ips}' -HarborHostname '${self.triggers_replace.harbor_hostname}' -HarborIP '${self.triggers_replace.harbor_ip}' -ArgoCDHostname '${self.triggers_replace.argocd_hostname}' -ArgoCDGrpcHostname '${self.triggers_replace.argocd_grpc_hostname}' -ManagementHostname '${self.triggers_replace.management_hostname}' -ManagementIP '${self.triggers_replace.management_ip}' -VaultHostname '${self.triggers_replace.vault_hostname}' -VaultIP '${self.triggers_replace.vault_ip}' -ArgoCDIP '${self.triggers_replace.argocd_ip}' -Domain '${self.triggers_replace.domain}'"
   }
 
   depends_on = [

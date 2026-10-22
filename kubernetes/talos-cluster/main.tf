@@ -1,0 +1,21 @@
+module "talos_cluster" {
+  source             = "../../modules/kubernetes/talos-cluster"
+  cluster_name       = "talos-lab"
+  github_username    = "saar1290"
+  kubernetes_version = "1.37.0"
+  talos_version      = "v1.14.1"
+  api_server_address = "10.0.0.200"
+  vip_range          = "10.0.0.210-10.0.0.230"
+  vip_prefix         = "24"
+  harbor_password    = ""
+  cp_vmtmpl_id       = 110
+  cp_replicas        = 3
+  cp_cores           = 4
+  cp_memory          = 4096
+  cp_disk_size       = 50
+  worker_vmtmpl_id   = 111
+  worker_replicas    = 3
+  worker_cores       = 4
+  worker_memory      = 4096
+  worker_disk_size   = 50
+}

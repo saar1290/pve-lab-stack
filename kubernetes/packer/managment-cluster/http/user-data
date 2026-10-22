@@ -1,0 +1,222 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: ${locale}
+  timezone: ${timezone}
+  keyboard:
+    layout: ${keyboard_layout}
+  storage:
+    layout:
+      name: lvm
+  network:
+    version: 2
+    ethernets:
+      default:
+        match:
+          name: "e*"
+        dhcp4: false
+        addresses:
+          - ${ip_address}/24
+        routes:
+          - to: default
+            via: ${gateway}
+        nameservers:
+          addresses: ${dns}
+          search:
+            - ${dns_search_domain}
+  ssh:
+    install-server: true
+    allow-pw: false
+  user-data:
+    package_update: true
+    packages:
+      - cloud-init
+      - ca-certificates
+      - curl
+      - apt-transport-https
+      - dos2unix
+      - gnupg
+      - lsb-release
+      - qemu-guest-agent
+    users:
+      - name: "ubuntu"
+        groups: [adm, sudo, docker]
+        shell: "/bin/bash"
+        sudo: "ALL=(ALL) NOPASSWD:ALL"
+        ssh_authorized_keys:
+          - ${ssh_public_key_file}
+    disable_root: false
+    write_files:
+      - path: /etc/netplan/10-custom.yaml
+        permissions: 0o600
+        content: |
+          network:
+            version: 2
+            ethernets:
+              default:
+                match:
+                  name: "e*"
+                dhcp4: false
+                addresses:
+                  - ${ip_address}/24
+                routes:
+                  - to: default
+                    via: ${gateway}
+                nameservers:
+                  addresses: ${dns}
+                  search:
+                    - ${dns_search_domain}
+      - path: /var/lib/cloud/scripts/per-instance/30-network-configure
+        permissions: 0o500
+        content: |
+          #!/bin/bash
+          set -uo pipefail
+          
+          echo-success () {
+            echo -e "\e[32m ✔  $1\e[0m" >&2
+          }
+          
+          echo-information () {
+            echo -e "\e[34m ⓘ  $1\e[0m" >&2
+          }
+          
+          echo-error () {
+            echo -e "\e[31m !  $1\e[0m" >&2
+          }
+          
+          echo-warning () {
+            echo -e "\e[33m ⚠  $1\e[0m" >&2
+          }
+          
+          echo-subsidiary () {
+            echo -e "\e[37m    $1\e[0m" >&2
+          }
+          
+          echo-step () {
+            echo -e "\e[0m »  $1\e[0m" >&2
+          }
+          
+          echo-step "Applying Netplan configuration"
+          if netplan apply
+          then
+            echo-success "Applied Netplan configuration"
+          else
+            echo-error "Failed to apply netplan configuration"
+          fi
+      - path: /usr/local/bin/install-kind-management.sh
+        permissions: '0755'
+        content: |
+          #!/bin/bash
+
+          # Write the script output to a log file
+          exec &> >(tee -i /var/log/install-kind-management.log)
+
+          # Configuring DNS
+          rm -f /etc/resolv.conf
+          for ns in $(echo '${dns}' | tr -d '[]",'); do
+            echo "nameserver $ns" >> /etc/resolv.conf
+          done
+          echo "search ${dns_search_domain}" >> /etc/resolv.conf
+          chattr +i /etc/resolv.conf
+
+          # Force restart of systemd-resolved to ensure DNS changes take effect
+          systemctl restart systemd-resolved
+
+          # Install Docker and required tools
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+          chmod a+r /etc/apt/keyrings/docker.gpg
+          UBUNTU_CODENAME=$(. /etc/os-release; echo "$VERSION_CODENAME")
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $UBUNTU_CODENAME stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update -qq
+          apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+          systemctl enable --now docker
+
+          # Install tools: kind, kubectl, clusterctl, helm, talos
+          KIND_VERSION="${kind_version}"
+          CLUSTERCTL_VERSION="${clusterctl_version}"
+          HELM_VERSION="${helm_version}"
+          TALOS_VERSION="${talos_version}"
+          curl -Lo /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$KIND_VERSION/kind-linux-amd64"
+          chmod +x /usr/local/bin/kind
+          curl -Lo /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x /usr/local/bin/kubectl
+          curl -Lo /usr/local/bin/clusterctl "https://github.com/kubernetes-sigs/cluster-api/releases/download/$CLUSTERCTL_VERSION/clusterctl-linux-amd64"
+          chmod +x /usr/local/bin/clusterctl
+          curl -fsSL -o /tmp/helm.tar.gz "https://get.helm.sh/helm-$HELM_VERSION-linux-amd64.tar.gz"
+          tar -C /tmp -xzf /tmp/helm.tar.gz
+          install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
+          rm -rf /tmp/linux-amd64 /tmp/helm.tar.gz
+          curl -sL https://talos.dev/install | sh
+
+          # Add CA certificate for LAB services to the system trust store
+          echo "${ca_cert}" | base64 -d | tee /usr/local/share/ca-certificates/lab-ca.crt
+          update-ca-certificates
+
+          # Verify that the Harbor registry is reachable and trusted
+          openssl s_client -connect ${harbor_hostname}:443 -verify 5 </dev/null
+
+          # Create a kind management cluster with one control-plane and one worker node
+          export CLUSTER_TOPOLOGY=true
+          mkdir -p /home/ubuntu/kind
+          mkdir -p /home/ubuntu/.kube
+          echo "${kind_cluster_yaml}" | base64 -d > /home/ubuntu/kind/management-cluster.yaml
+          sed -i 's#ip_address#${ip_address}#' /home/ubuntu/kind/management-cluster.yaml
+          sed -i 's#dns_search_domain#${dns_search_domain}#' /home/ubuntu/kind/management-cluster.yaml
+          kind create cluster --config /home/ubuntu/kind/management-cluster.yaml
+          kind get kubeconfig --name management > /home/ubuntu/.kube/config
+          sed -i 's#https://${ip_address}:[0-9]*#https://management.${dns_search_domain}:6443#' /home/ubuntu/.kube/config
+          chown -R ubuntu:ubuntu /home/ubuntu/.kube
+          export KUBECONFIG=/home/ubuntu/.kube/config
+          kubectl cluster-info --context kind-management
+          
+          # Ensuring the kind cluster trusts the Harbor registry CA certificate
+          docker exec management-control-plane update-ca-certificates
+          docker exec management-control-plane systemctl restart containerd
+          
+          # Ensuring the kind control plane node is ready
+          while ! kubectl get nodes &>/dev/null; do echo "Waiting for the kind control plane node to be ready..."; sleep 5; done
+          echo "Kind control plane node is ready."
+          
+          # Ensuring api server is up and running
+          while ! kubectl get po kube-apiserver-management-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for api server to be ready..."; sleep 5; done
+          echo "api server is ready."
+
+          # Ensuring etcdserver is up and running
+          while ! kubectl get po etcd-management-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for etcdserver to be ready..."; sleep 5; done
+          echo "etcdserver is ready."
+
+          # Ensuring controller manager is up and running
+          while ! kubectl get po kube-controller-manager-management-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for controller manager to be ready..."; sleep 5; done
+          echo "controller manager is ready."
+
+          # Ensuring scheduler is up and running
+          while ! kubectl get po kube-scheduler-management-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for scheduler to be ready..."; sleep 5; done
+          echo "scheduler is ready."
+
+          # Creating the clusterctl configuration directory and file
+          mkdir -p /home/ubuntu/.cluster-api
+          echo "${clusterctl_config}" | base64 -d > /home/ubuntu/.cluster-api/clusterctl.yaml
+          chmod 644 /home/ubuntu/.cluster-api/clusterctl.yaml
+          
+          # Creating talos namespace and capmox credentials secret
+          kubectl create namespace talos-system
+          echo "${capmox_credentials}" | base64 -d > /home/ubuntu/.cluster-api/credentials.yaml
+          proxmox_api_url=$(grep 'PROXMOX_URL:' /home/ubuntu/.cluster-api/clusterctl.yaml | awk '{print $2}')
+          token_value=$(grep 'PROXMOX_TOKEN:' /home/ubuntu/.cluster-api/clusterctl.yaml | awk '{print $2}')
+          secret_value=$(grep 'PROXMOX_SECRET:' /home/ubuntu/.cluster-api/clusterctl.yaml | awk '{print $2}')
+          sed -i "s#proxmox_api_url#$proxmox_api_url#g" /home/ubuntu/.cluster-api/credentials.yaml
+          sed -i "s#token_value#$token_value#g" /home/ubuntu/.cluster-api/credentials.yaml
+          sed -i "s#secret_value#$secret_value#g" /home/ubuntu/.cluster-api/credentials.yaml
+          kubectl apply -f /home/ubuntu/.cluster-api/credentials.yaml
+
+          # Provisioning CAPI and Cluster API components
+          clusterctl init --infrastructure proxmox --bootstrap talos --control-plane talos --ipam in-cluster --config /home/ubuntu/.cluster-api/clusterctl.yaml
+    runcmd:
+      - [systemctl, enable, --now, qemu-guest-agent]
+      - [netplan, apply]
+      - [bash, /usr/local/bin/install-kind-management.sh]
+
+      

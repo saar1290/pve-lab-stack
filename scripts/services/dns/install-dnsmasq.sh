@@ -11,6 +11,8 @@ set -euo pipefail
 
 RECORDS_ARG="${1:-}"
 UPSTREAM_ARG="${2:-8.8.8.8,8.8.4.4}"
+DOMAIN="${3:-lab.local}"
+SUBNET="${4:-10.0.0.0/24}"
 
 echo "==> Stopping systemd-resolved to free port 53..."
 systemctl stop systemd-resolved 2>/dev/null || true
@@ -20,6 +22,7 @@ rm -f /etc/resolv.conf
 {
   IFS=',' read -ra UP <<< "$UPSTREAM_ARG"
   for u in "${UP[@]}"; do echo "nameserver ${u}"; done
+  echo "nameserver 127.0.0.1"
 } > /etc/resolv.conf
 
 echo "==> Updating package list..."
@@ -29,7 +32,7 @@ echo "==> Installing dnsmasq..."
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq dnsmasq
 
 echo "==> Writing dnsmasq configuration..."
-cat > /etc/dnsmasq.conf <<'DNSMASQ_EOF'
+cat > /etc/dnsmasq.conf <<DNSMASQ_EOF
 # Managed by Terraform — do not edit manually.
 
 # Do not read /etc/resolv.conf (we define upstreams explicitly)
@@ -37,16 +40,23 @@ no-resolv
 # Do not use /etc/hosts as a source of DNS entries
 no-hosts
 # Listen on all interfaces
-listen-address=0.0.0.0
+# listen-address=0.0.0.0
 # Bind only to the interfaces we are listening on
+interface=eth0
 bind-interfaces
 # Expand short names with the local domain
 expand-hosts
-domain=lab.local
+domain=${DOMAIN}
 # Cache size
 cache-size=1000
 # Load dynamic record snippets dropped by automation services
 conf-dir=/etc/dnsmasq.d,.conf
+
+# --- AUTHORITATIVE CONFIGURATION ---
+# Define this container itself as the authoritative server (using its own IP)
+auth-server=ns1.${DOMAIN},eth0
+# Authorize the zone for your local subnet range (adjust 10.0.0.0/24 if needed)
+auth-zone=${DOMAIN},${SUBNET}
 DNSMASQ_EOF
 
 mkdir -p /etc/dnsmasq.d
@@ -66,7 +76,7 @@ if [ -n "$RECORDS_ARG" ]; then
     for record in "${RECORDS[@]}"; do
         hostname="${record%%=*}" # part before '='
         ip="${record##*=}" # part after '='
-        echo "address=/${hostname}/${ip}" >> /etc/dnsmasq.conf
+        echo "host-record=${hostname},${ip}" >> /etc/dnsmasq.conf
     done
 fi
 
@@ -76,6 +86,6 @@ systemctl restart dnsmasq
 
 echo "==> dnsmasq installed and configured successfully."
 echo "    Records configured:"
-grep "^address=" /etc/dnsmasq.conf || true
+grep "^host-record=" /etc/dnsmasq.conf || true
 echo "    Upstreams configured:"
 grep "^server=" /etc/dnsmasq.conf || true

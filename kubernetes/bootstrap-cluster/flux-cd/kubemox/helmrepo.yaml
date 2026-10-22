@@ -1,8 +1,0 @@
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: kubemox
-  namespace: kubemox
-spec:
-  interval: 1m0s
-  url: https://alperencelik.github.io/helm-charts/

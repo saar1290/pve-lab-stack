@@ -1,0 +1,273 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: ${locale}
+  timezone: ${timezone}
+  keyboard:
+    layout: ${keyboard_layout}
+  storage:
+    layout:
+      name: lvm
+  network:
+    version: 2
+    ethernets:
+      default:
+        match:
+          name: "e*"
+        dhcp4: false
+        addresses:
+          - ${ip_address}/24
+        routes:
+          - to: default
+            via: ${gateway}
+        nameservers:
+          addresses: ${dns}
+          search:
+            - ${dns_search_domain}
+  ssh:
+    install-server: true
+    allow-pw: false
+  user-data:
+    package_update: true
+    packages:
+      - cloud-init
+      - ca-certificates
+      - curl
+      - apt-transport-https
+      - dos2unix
+      - gnupg
+      - lsb-release
+      - git
+      - qemu-guest-agent
+    users:
+      - name: "ubuntu"
+        groups: [adm, sudo, docker]
+        shell: "/bin/bash"
+        sudo: "ALL=(ALL) NOPASSWD:ALL"
+        ssh_authorized_keys:
+          - ${ssh_public_key_file}
+    disable_root: false
+    write_files:
+      - path: /etc/netplan/10-custom.yaml
+        permissions: 0o600
+        content: |
+          network:
+            version: 2
+            ethernets:
+              default:
+                match:
+                  name: "e*"
+                dhcp4: false
+                addresses:
+                  - ${ip_address}/24
+                routes:
+                  - to: default
+                    via: ${gateway}
+                nameservers:
+                  addresses: ${dns}
+                  search:
+                    - ${dns_search_domain}
+      - path: /var/lib/cloud/scripts/per-instance/30-network-configure
+        permissions: 0o500
+        content: |
+          #!/bin/bash
+          set -uo pipefail
+          
+          echo-success () {
+            echo -e "\e[32m ✔  $1\e[0m" >&2
+          }
+          
+          echo-information () {
+            echo -e "\e[34m ⓘ  $1\e[0m" >&2
+          }
+          
+          echo-error () {
+            echo -e "\e[31m !  $1\e[0m" >&2
+          }
+          
+          echo-warning () {
+            echo -e "\e[33m ⚠  $1\e[0m" >&2
+          }
+          
+          echo-subsidiary () {
+            echo -e "\e[37m    $1\e[0m" >&2
+          }
+          
+          echo-step () {
+            echo -e "\e[0m »  $1\e[0m" >&2
+          }
+          
+          echo-step "Applying Netplan configuration"
+          if netplan apply
+          then
+            echo-success "Applied Netplan configuration"
+          else
+            echo-error "Failed to apply netplan configuration"
+          fi
+      - path: /usr/local/bin/install-kind-argocd.sh
+        permissions: '0755'
+        content: |
+          #!/bin/bash
+
+          # Write the script output to a log file
+          exec &> >(tee -i /var/log/install-kind-argocd.log)
+
+          # Set HOME environment variable
+          export HOME=/home/ubuntu
+
+          # Configuring DNS
+          rm -f /etc/resolv.conf
+          for ns in $(echo '${dns}' | tr -d '[]",'); do
+            echo "nameserver $ns" >> /etc/resolv.conf
+          done
+          echo "search ${dns_search_domain}" >> /etc/resolv.conf
+          chattr +i /etc/resolv.conf
+
+          # Force restart of systemd-resolved to ensure DNS changes take effect
+          systemctl restart systemd-resolved
+
+          # Install Docker and required tools
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+          chmod a+r /etc/apt/keyrings/docker.gpg
+          UBUNTU_CODENAME=$(. /etc/os-release; echo "$VERSION_CODENAME")
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $UBUNTU_CODENAME stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update -qq
+          apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+          systemctl enable --now docker
+
+          # Install tools: kind, kubectl, helm, argocd, kubeconfig-merge
+          KIND_VERSION="${kind_version}"
+          HELM_VERSION="${helm_version}"
+          ARGOCD_VERSION="${argocd_cli_version}"
+          KUBECONFIG_MERGE_VERSION="${kubeconfig_merge_version}"
+          curl -Lo /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$KIND_VERSION/kind-linux-amd64"
+          chmod +x /usr/local/bin/kind
+          curl -Lo /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x /usr/local/bin/kubectl
+          curl -fsSL -o /tmp/helm.tar.gz "https://get.helm.sh/helm-$HELM_VERSION-linux-amd64.tar.gz"
+          tar -C /tmp -xzf /tmp/helm.tar.gz
+          install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
+          rm -rf /tmp/linux-amd64 /tmp/helm.tar.gz
+          curl -Lo /usr/local/bin/argocd "https://github.com/argoproj/argo-cd/releases/download/$ARGOCD_VERSION/argocd-linux-amd64"
+          chmod +x /usr/local/bin/argocd
+          argocd completion bash | tee -a /etc/bash_completion.d/argocd
+          curl -Lo /usr/local/bin/kubeconfig-merge "https://github.com/btungut/kubeconfig-merge/releases/download/$KUBECONFIG_MERGE_VERSION/kubeconfig-merge_linux_amd64"
+          chmod +x /usr/local/bin/kubeconfig-merge
+
+          # Add CA certificate for LAB services to the system trust store
+          echo "${ca_cert}" | base64 -d | tee /usr/local/share/ca-certificates/lab-ca.crt
+          update-ca-certificates
+
+          # Verify that the Harbor registry is reachable and trusted
+          openssl s_client -connect ${harbor_hostname}:443 -verify 5 </dev/null
+
+          # Create a kind argocd cluster with one control-plane and one worker node
+          export CLUSTER_TOPOLOGY=true
+          mkdir -p /home/ubuntu/kind
+          mkdir -p /home/ubuntu/.kube
+          echo "${kind_cluster_yaml}" | base64 -d > /home/ubuntu/kind/argocd-cluster.yaml
+          sed -i 's#ip_address#${ip_address}#' /home/ubuntu/kind/argocd-cluster.yaml
+          sed -i 's#dns_search_domain#${dns_search_domain}#' /home/ubuntu/kind/argocd-cluster.yaml
+          kind create cluster --config /home/ubuntu/kind/argocd-cluster.yaml
+          kind get kubeconfig --name argocd > /home/ubuntu/.kube/config
+          sed -i 's#https://${ip_address}:[0-9]*#https://argocd.${dns_search_domain}:6443#' /home/ubuntu/.kube/config
+          chown -R ubuntu:ubuntu /home/ubuntu/.kube
+          export KUBECONFIG=/home/ubuntu/.kube/config
+          kubectl cluster-info --context kind-argocd
+          
+          # Ensuring the kind cluster trusts the Harbor registry CA certificate
+          docker exec argocd-control-plane update-ca-certificates
+          docker exec argocd-control-plane systemctl restart containerd
+          
+          # Ensuring the kind control plane node is ready
+          while ! kubectl get nodes &>/dev/null; do echo "Waiting for the kind control plane node to be ready..."; sleep 5; done
+          echo "Kind control plane node is ready."
+          
+          # Ensuring api server is up and running
+          while ! kubectl get po kube-apiserver-argocd-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for api server to be ready..."; sleep 5; done
+          echo "api server is ready."
+
+          # Ensuring etcdserver is up and running
+          while ! kubectl get po etcd-argocd-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for etcdserver to be ready..."; sleep 5; done
+          echo "etcdserver is ready."
+
+          # Ensuring controller manager is up and running
+          while ! kubectl get po kube-controller-manager-argocd-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for controller manager to be ready..."; sleep 5; done
+          echo "controller manager is ready."
+
+          # Ensuring scheduler is up and running
+          while ! kubectl get po kube-scheduler-argocd-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for scheduler to be ready..."; sleep 5; done
+          echo "scheduler is ready."
+
+          # Deploy Cert-Manager
+          helm repo add jetstack https://charts.jetstack.io
+          helm repo update
+          helm install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --set crds.enabled=true --set config.gatewayAPI.enabled=true --timeout 10m --wait
+
+          # Create ca-key-pair secret for Cert-Manager
+          mkdir -p /home/ubuntu/kind/ecosystem
+          echo "${ca_cert}" | base64 -d > /home/ubuntu/kind/ecosystem/ca.crt
+          echo "${ca_key}" | base64 -d > /home/ubuntu/kind/ecosystem/ca.key
+          kubectl create secret generic ca-key-pair --from-file=tls.crt=/home/ubuntu/kind/ecosystem/ca.crt --from-file=tls.key=/home/ubuntu/kind/ecosystem/ca.key -n cert-manager
+
+          # Deploy Cluster Issuer for Cert-Manager
+          echo "${cluster_issuer_yaml}" | base64 -d > /home/ubuntu/kind/ecosystem/cluster-issuer.yaml
+          kubectl apply -f /home/ubuntu/kind/ecosystem/cluster-issuer.yaml
+
+          # Deploy the Gateway API CRDs
+          kubectl kustomize https://github.com/nginx/nginx-gateway-fabric/config/crd/gateway-api/standard | kubectl apply -f -
+
+          # Deploy Nginx Gateway Fabric
+          echo "${nginx_gateway_fabric_values_yaml}" | base64 -d > /home/ubuntu/kind/ecosystem/nginx-gateway-fabric-values.yaml
+          sed -i "s#harbor_hostname#${harbor_hostname}#g" /home/ubuntu/kind/ecosystem/nginx-gateway-fabric-values.yaml
+          helm install ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric --create-namespace -n nginx-gateway -f /home/ubuntu/kind/ecosystem/nginx-gateway-fabric-values.yaml --timeout 10m --wait
+
+          # Deploy Gateway API
+          echo "${gateway_api_manifest}" | base64 -d > /home/ubuntu/kind/ecosystem/gateway-api.yaml
+          sed -i "s#domain#${dns_search_domain}#g" /home/ubuntu/kind/ecosystem/gateway-api.yaml
+          kubectl apply -f /home/ubuntu/kind/ecosystem/gateway-api.yaml
+
+          # Wait for Gateway API to be ready
+          kubectl wait --for=condition=Ready gateway global-gateway -n nginx-gateway --timeout=10m
+
+          # Ensure Gateway has address
+          while [ -z "$(kubectl get gateway global-gateway -n nginx-gateway -o custom-columns=ADDRESS:.status.addresses[0].value | tail -n1)" ]; do echo "Waiting for the gateway to have an address..."; sleep 5; done
+          kubectl get gateway global-gateway -n nginx-gateway -o custom-columns=ADDRESS:.status.addresses[0].value
+
+          # Deploying Argo CD using Helm
+          mkdir -p /home/ubuntu/kind/argocd
+          echo "${argocd_values_yaml}" | base64 -d > /home/ubuntu/kind/argocd/argocd-values.yaml
+          sed -i "s#harbor_hostname#${harbor_hostname}#g" /home/ubuntu/kind/argocd/argocd-values.yaml
+          sed -i "s#dns_search_domain#${dns_search_domain}#g" /home/ubuntu/kind/argocd/argocd-values.yaml
+          kubectl create namespace argocd
+          kubectl create configmap lab-ca --from-file=ca.crt=/home/ubuntu/kind/ecosystem/ca.crt -n argocd
+          helm repo add argo https://argoproj.github.io/argo-helm
+          helm repo update
+          helm install argocd argo/argo-cd --namespace argocd -f /home/ubuntu/kind/argocd/argocd-values.yaml --timeout 10m --wait --version "${argocd_helm_version}"
+          
+          # Login to argocd using GRPCRoute
+          argocd login argocd-grpc.${dns_search_domain} --username admin --password $(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)
+
+          # Add repository credentials
+          argocd repocreds add https://github.com/${github_user}/pve-lab-stack --bearer-token ${github_token}
+
+          # Add management cluster as a cluster to Argo CD
+          echo "${management_cluster_kubeconfig}" | base64 -d > /home/ubuntu/.kube/management-cluster.yaml
+          kubeconfig-merge --file /home/ubuntu/.kube/management-cluster.yaml --kubeconfig /home/ubuntu/.kube/config --override
+          kubectl config get-contexts
+          kubectl config use-context management-cluster
+          kubectl get nodes
+          argocd cluster add management-cluster --yes
+          argocd cluster list
+
+          # Ensure ubuntu user owns all kind, kubeconfig, and argocd configurations
+          chown -R ubuntu:ubuntu /home/ubuntu
+    runcmd:
+      - [systemctl, enable, --now, qemu-guest-agent]
+      - [netplan, apply]
+      - [bash, /usr/local/bin/install-kind-argocd.sh]
+
+      

@@ -206,6 +206,11 @@ variable "argocd_hostname" {
   type        = string
 }
 
+variable "management_hostname" {
+  description = "The hostname for the Management service"
+  type        = string
+}
+
 variable "argocd_grpc_hostname" {
   description = "The gRPC hostname for the ArgoCD service"
   type        = string
@@ -216,8 +221,18 @@ variable "vault_hostname" {
   type        = string
 }
 
-variable "ingress_ip" {
-  description = "The IP address for the ingress controller"
+variable "vault_ip" {
+  description = "The IP address for the Vault service"
+  type        = string
+}
+
+variable "argocd_ip" {
+  description = "The IP address for the ArgoCD service"
+  type        = string
+}
+
+variable "management_ip" {
+  description = "The IP address for the Management service"
   type        = string
 }
 

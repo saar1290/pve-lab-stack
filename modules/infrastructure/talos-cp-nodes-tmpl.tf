@@ -41,4 +41,8 @@ resource "proxmox_virtual_environment_vm" "talos_control_plane_vm_template" {
     type              = "4m"
     pre_enrolled_keys = false
   }
+
+  lifecycle {
+    ignore_changes = [ipv4_addresses, ipv6_addresses, network_interface_names]
+  }
 }

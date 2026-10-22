@@ -252,6 +252,39 @@ if ($userPath -notlike "*$talosDir*") {
 }
 Write-Ok "talosctl ready."
 
+# -- kubeconfig-merge --------------------------------------------------------
+# Not in Chocolatey/winget; always fetch the latest release binary.
+Write-Step "Installing/upgrading kubeconfig-merge..."
+$kcmDir = "$env:ProgramData\kubeconfig-merge"
+$kcmBin = "$kcmDir\kubeconfig-merge.exe"
+$kcmTmp = "$kcmBin.download"
+
+if (!(Test-Path $kcmDir)) {
+    New-Item -ItemType Directory -Path $kcmDir -Force | Out-Null
+}
+
+$kcmUrl = "https://github.com/btungut/kubeconfig-merge/releases/latest/download/kubeconfig-merge_windows_amd64.exe"
+Write-Doing "Downloading kubeconfig-merge (latest) from GitHub..."
+curl.exe -fL -o $kcmTmp $kcmUrl --progress-bar
+if ($LASTEXITCODE -ne 0) {
+    Remove-Item $kcmTmp -Force -ErrorAction SilentlyContinue
+    Write-Warn "curl.exe failed (exit $LASTEXITCODE) - kubeconfig-merge download failed."
+    exit 1
+}
+Get-Process kubeconfig-merge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Move-Item $kcmTmp $kcmBin -Force
+Write-Ok "kubeconfig-merge downloaded."
+
+$userPath = [System.Environment]::GetEnvironmentVariable('PATH', 'User')
+if ($userPath -notlike "*$kcmDir*") {
+    [System.Environment]::SetEnvironmentVariable('PATH', "$userPath;$kcmDir", 'User')
+    $env:PATH += ";$kcmDir"
+    Write-Ok "Added $kcmDir to user PATH."
+} else {
+    Write-Ok "$kcmDir already in PATH."
+}
+Write-Ok "kubeconfig-merge ready."
+
 Write-Host ""
 Write-Host "========================================" -ForegroundColor DarkGray
 Write-Host " All done! " -ForegroundColor Green -NoNewline
@@ -268,6 +301,7 @@ Write-Host "    kubens     : ready" -ForegroundColor DarkGray
 Write-Host "    kubectx    : ready" -ForegroundColor DarkGray
 Write-Host "    kubecolor  : ready" -ForegroundColor DarkGray
 Write-Host "    talosctl   : $talosVersion -> $talosBin" -ForegroundColor DarkGray
+Write-Host "    kubeconfig-merge: $kcmBin" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "  Aliases  : " -ForegroundColor DarkGray -NoNewline
 Write-Host "k" -ForegroundColor Cyan -NoNewline

@@ -3,10 +3,12 @@ locals {
   dns_a_records = merge(
     {
       (var.harbor_hostname)      = var.harbor_ip
-      (var.argocd_hostname)      = var.ingress_ip
-      (var.argocd_grpc_hostname) = var.ingress_ip
-      (var.vault_hostname)       = var.ingress_ip
+      (var.argocd_hostname)      = var.argocd_ip
+      (var.argocd_grpc_hostname) = var.argocd_ip
+      (var.management_hostname)  = var.management_ip
+      (var.vault_hostname)       = var.vault_ip
       (var.proxmox_host)         = var.pve_ips[0]
+      ("ns1.${var.domain}")      = var.dns_ip
     },
     { for i, node in var.pve_nodes : node => var.pve_ips[i] }
   )
@@ -77,6 +79,8 @@ resource "terraform_data" "dns_install" {
     container_id = proxmox_virtual_environment_container.dns_lxc.id
     records      = local.dns_records_arg
     nameservers  = join(",", [for ip in var.nameservers : ip if ip != var.dns_ip])
+    domain       = var.domain
+    subnet       = var.subnet
   }
 
   connection {
@@ -94,7 +98,7 @@ resource "terraform_data" "dns_install" {
   provisioner "remote-exec" {
     inline = [
       "chmod +x /tmp/install-dnsmasq.sh",
-      "/tmp/install-dnsmasq.sh '${self.triggers_replace.records}' '${self.triggers_replace.nameservers}'"
+      "/tmp/install-dnsmasq.sh '${self.triggers_replace.records}' '${self.triggers_replace.nameservers}' '${var.domain}' '${var.subnet}'"
     ]
   }
 

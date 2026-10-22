@@ -18,14 +18,6 @@ output "proxmox_root_password" {
   value = var.proxmox_root_password
 }
 
-output "proxmox_ssh_private_key" {
-  value = local.proxmox_ssh_private_key
-}
-
-output "proxmox_ssh_public_key" {
-  value = local.proxmox_ssh_public_key
-}
-
 output "pve_nodes" {
   value = var.pve_nodes
 }
@@ -52,4 +44,8 @@ output "lxc_ubuntu_canonical_version" {
 
 output "harbor_hostname" {
   value = var.harbor_hostname
+}
+
+output "harbor_password" {
+  value = nonsensitive(random_password.admin_password.result)
 }

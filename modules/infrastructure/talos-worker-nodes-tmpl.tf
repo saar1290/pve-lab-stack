@@ -42,6 +42,10 @@ resource "proxmox_virtual_environment_vm" "talos_worker_vm_template" {
     pre_enrolled_keys = false
   }
 
+  lifecycle {
+    ignore_changes = [ipv4_addresses, ipv6_addresses, network_interface_names]
+  }
+
   depends_on = [
     proxmox_virtual_environment_vm.talos_control_plane_vm_template
   ]

@@ -16,9 +16,15 @@ param (
     [Parameter(Mandatory=$true)]
     [string]$VaultHostname,
     [Parameter(Mandatory=$true)]
-    [string]$IngressIP,
+    [string]$VaultIP,
     [Parameter(Mandatory=$true)]
-    [string]$Domain
+    [string]$ArgoCDIP,
+    [Parameter(Mandatory=$true)]
+    [string]$Domain,
+    [Parameter(Mandatory=$true)]
+    [string]$ManagementHostname,
+    [Parameter(Mandatory=$true)]
+    [string]$ManagementIP
 )
 
 # Add Hosts to the local hosts file
@@ -39,7 +45,7 @@ $PVEIPsList   = $PVEIPs   -split ','
 # --- Run as Administrator Check ---
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Warning "This script requires Administrator privileges. Attempting to elevate..."
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -VaultHostname `"$VaultHostname`" -IngressIP `"$IngressIP`" -Domain `"$Domain`""
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -ManagementHostname `"$ManagementHostname`" -ManagementIP `"$ManagementIP`" -VaultHostname `"$VaultHostname`" -VaultIP `"$VaultIP`" -ArgoCDIP `"$ArgoCDIP`" -Domain `"$Domain`""
     Write-Host "Script is running with elevated privileges. Please re-run the script if it does not automatically restart."
     exit
 }
@@ -91,22 +97,26 @@ if ($HarborHostname -and $HarborIP) {
     Add-HostEntry $HarborIP $HarborHostname
 }
 
-if ($ArgoCDHostname -and $IngressIP) {
-    Add-HostEntry $IngressIP $ArgoCDHostname
+if ($ArgoCDHostname -and $ArgoCDIP) {
+    Add-HostEntry $ArgoCDIP $ArgoCDHostname
 }
 
-if ($ArgoCDGrpcHostname -and $IngressIP) {
-    Add-HostEntry $IngressIP $ArgoCDGrpcHostname
+if ($ArgoCDGrpcHostname -and $ArgoCDIP) {
+    Add-HostEntry $ArgoCDIP $ArgoCDGrpcHostname
 }
 
-if ($VaultHostname -and $IngressIP) {
-    Add-HostEntry $IngressIP $VaultHostname
+if ($ManagementHostname -and $ManagementIP) {
+    Add-HostEntry $ManagementIP $ManagementHostname
+}
+
+if ($VaultHostname -and $VaultIP) {
+    Add-HostEntry $VaultIP $VaultHostname
 }
 
 # --- Write back only if something actually changed ---
-if ($hostsChanged) {
+if ($script:hostsChanged) {
     try {
-        Set-Content -Path $hostsFile -Value ($hostsLines -join $hostsEol) -NoNewline -ErrorAction Stop
+        Set-Content -Path $hostsFile -Value ($script:hostsLines -join $hostsEol) -NoNewline -ErrorAction Stop
         Write-Host "Hosts file updated successfully."
     }
     catch {
