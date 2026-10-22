@@ -4,7 +4,7 @@ module "talos_cluster" {
   github_username    = "saar1290"
   kubernetes_version = "1.37.1"
   talos_version      = "v1.14.1"
-  api_server_address = "talos.lab.local"
+  api_server_address = "10.0.0.240"
   vip_range          = "10.0.0.210-10.0.0.230"
   vip_prefix         = "24"
   harbor_password    = ""
