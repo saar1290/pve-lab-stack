@@ -236,6 +236,16 @@ variable "management_ip" {
   type        = string
 }
 
+variable "talos_vip" {
+  description = "The VIP address for the Talos API server"
+  type        = string
+}
+
+variable "talos_hostname" {
+  description = "The hostname for the Talos API server"
+  type        = string
+}
+
 variable "talos_version" {
   description = "The version of Talos to use for the control plane nodes"
   type        = string

@@ -50,6 +50,8 @@ module "infra" {
   management_ip        = "10.0.0.106"
 
   # Harbor LXC container for private container registry
+  talos_vip                    = "10.0.0.240"
+  talos_hostname               = "talos.lab.local"
   harbor_ip                    = "10.0.0.104"
   harbor_hostname              = "harbor.lab.local"
   default_gateway              = "10.0.0.138"

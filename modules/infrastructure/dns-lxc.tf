@@ -6,6 +6,7 @@ locals {
       (var.argocd_hostname)      = var.argocd_ip
       (var.argocd_grpc_hostname) = var.argocd_ip
       (var.management_hostname)  = var.management_ip
+      (var.talos_hostname)       = var.talos_vip
       (var.vault_hostname)       = var.vault_ip
       (var.proxmox_host)         = var.pve_ips[0]
       ("ns1.${var.domain}")      = var.dns_ip

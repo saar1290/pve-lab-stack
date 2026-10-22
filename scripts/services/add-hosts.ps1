@@ -24,7 +24,11 @@ param (
     [Parameter(Mandatory=$true)]
     [string]$ManagementHostname,
     [Parameter(Mandatory=$true)]
-    [string]$ManagementIP
+    [string]$ManagementIP,
+    [Parameter(Mandatory=$true)]
+    [string]$TalosVIP,
+    [Parameter(Mandatory=$true)]
+    [string]$TalosHostname
 )
 
 # Add Hosts to the local hosts file
@@ -45,7 +49,7 @@ $PVEIPsList   = $PVEIPs   -split ','
 # --- Run as Administrator Check ---
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Warning "This script requires Administrator privileges. Attempting to elevate..."
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -ManagementHostname `"$ManagementHostname`" -ManagementIP `"$ManagementIP`" -VaultHostname `"$VaultHostname`" -VaultIP `"$VaultIP`" -ArgoCDIP `"$ArgoCDIP`" -Domain `"$Domain`""
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -ManagementHostname `"$ManagementHostname`" -ManagementIP `"$ManagementIP`" -VaultHostname `"$VaultHostname`" -VaultIP `"$VaultIP`" -ArgoCDIP `"$ArgoCDIP`" -TalosVIP `"$TalosVIP`" -TalosHostname `"$TalosHostname`" -Domain `"$Domain`""
     Write-Host "Script is running with elevated privileges. Please re-run the script if it does not automatically restart."
     exit
 }
@@ -111,6 +115,10 @@ if ($ManagementHostname -and $ManagementIP) {
 
 if ($VaultHostname -and $VaultIP) {
     Add-HostEntry $VaultIP $VaultHostname
+}
+
+if ($TalosHostname -and $TalosVIP) {
+    Add-HostEntry $TalosVIP $TalosHostname
 }
 
 # --- Write back only if something actually changed ---
