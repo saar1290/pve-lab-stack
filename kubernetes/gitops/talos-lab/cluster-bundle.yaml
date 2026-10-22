@@ -51,7 +51,7 @@ metadata:
   name: talos-lab-cp
   namespace: talos-system
 spec:
-  version: 1.37.1
+  version: v1.37.1
   replicas: 3
   infrastructureTemplate:
     apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
@@ -263,7 +263,7 @@ spec:
   template:
     spec:
       clusterName: talos-lab
-      version: 1.37.1
+      version: v1.37.1
       bootstrap:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
