@@ -1,13 +1,6 @@
-terraform {
-  required_providers {
-    proxmox = {
-      source = "bpg/proxmox"
-    }
-    kubectl = {
-      source  = "gavinbunney/kubectl"
-      version = "~> 1.19"
-    }
-  }
+provider "kubernetes" {
+  config_context = "argocd-cluster"
+  config_path    = "${pathexpand("~/.kube/config.yaml")}"
 }
 
 provider "proxmox" {
@@ -28,19 +21,4 @@ provider "proxmox" {
       }
     }
   }
-}
-
-provider "helm" {
-  kubernetes = {
-    config_path = "~/.kube/config.yaml"
-  }
-}
-
-provider "kubernetes" {
-  config_path = "~/.kube/config.yaml"
-}
-
-provider "kubectl" {
-  config_path       = "~/.kube/config.yaml"
-  apply_retry_count = 5
 }

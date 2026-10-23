@@ -1,0 +1,82 @@
+resource "local_file" "cert_manager_values" {
+  content  = templatefile("${path.module}/cert-manager/values.yaml.tpl", {
+    harbor_hostname = local.harbor_hostname
+  })
+  filename = "${path.root}/../../kubernetes/gitops/cert-manager/values.yaml"
+}
+
+# Request certificate for cert-manager subCA
+resource "tls_cert_request" "csr_cert_manager" {
+  private_key_pem = tls_private_key.rsa-4096-cert-manager.private_key_pem
+
+  subject {
+    common_name         = "cert-manager-ca"
+    organization        = var.organization
+    organizational_unit = var.organizational_unit
+    country             = var.country
+    province            = var.province
+    locality            = var.locality
+  }
+}
+
+# Signed subCA certificates for cert-manager using the CA
+resource "tls_locally_signed_cert" "cert_manager_ca_cert" {
+  cert_request_pem   = tls_cert_request.csr_cert_manager.cert_request_pem
+  ca_private_key_pem = file("${local.ssl_certs_dir}/ca.key")
+  ca_cert_pem        = file("${local.ssl_certs_dir}/ca.crt")
+
+  allowed_uses = [
+    "cert_signing"
+  ]
+  validity_period_hours = 43800 # 5 years
+  early_renewal_hours   = 168
+  is_ca_certificate     = true
+}
+
+resource "local_file" "cert_manager_ca_key_pair" {
+  content  = templatefile("${path.module}/cert-manager/ca-key-pair.yaml", {
+    tls.crt = tls_locally_signed_cert.cert_manager_ca_cert.cert_pem
+    tls.key = tls_private_key.rsa-4096-cert-manager.private_key_pem
+  })
+  filename = "${path.root}/../../kubernetes/gitops/cert-manager/ca-key-pair.yaml"
+}
+
+resource "kubernetes_manifest" "cert_manager_argocd_application" {
+  manifest = yamldecode(<<-YAML
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+spec:
+  project: ecosystem
+  sources:
+    - repoURL: 'https://charts.jetstack.io'
+      chart: cert-manager
+      targetRevision: ${var.cert_manager_version}
+      helm:
+        valueFiles:
+        - $values/kubernetes/gitops/cert-manager/values.yaml
+    - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
+      targetRevision: HEAD
+      ref: values
+    - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
+      path: "kubernetes/gitops/cert-manager/cluster-issuer.yaml"
+      targetRevision: HEAD
+  destination:
+    name: "${local.cluster_name}-admin@${local.cluster_name}"
+    namespace: "cert-manager"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+YAML
+  )
+
+  depends_on = [
+    local_file.cert_manager_values,
+    local_file.cert_manager_ca_key_pair
+  ]
+}

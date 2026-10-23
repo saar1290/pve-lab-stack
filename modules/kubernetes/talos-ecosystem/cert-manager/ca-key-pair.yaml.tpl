@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ca-key-pair
+  namespace: cert-manager
+type: Opaque
+data:
+  tls.crt: ${tls.crt}
+  tls.key: ${tls.key}

@@ -6,5 +6,5 @@ ssh ubuntu@10.0.0.106 clusterctl get kubeconfig -n talos-system --kubeconfig .ku
 ssh ubuntu@10.0.0.106 kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o json | jq -r '.data.talosconfig' | base64 -d > ~\.talos\config
 
 # Merge the kubeconfig files for the management cluster and the ArgoCD cluster into the main kubeconfig
-kubeconfig-merge.exe --kubeconfig ~/.kube/config.yaml --file ~/.kube/management-cluster.yaml
-kubeconfig-merge.exe --kubeconfig ~/.kube/config.yaml --file ~/.kube/argocd-cluster.yaml
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\management-cluster.yaml --override
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\argocd-cluster.yaml --override

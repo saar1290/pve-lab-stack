@@ -37,7 +37,6 @@ metadata:
 spec:
   sourceRepos:
     - "https://github.com/${var.github_username}/pve-lab-stack"
-  sourceNamespaces: []
   destinations:
     - namespace: 'talos-system'
       name: 'management-cluster'

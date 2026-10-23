@@ -1,6 +1,3 @@
-# Provisioning Gateway
-resource "kubectl_manifest" "global_gateway" {
-  yaml_body = <<YAML
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -12,7 +9,7 @@ spec:
   gatewayClassName: nginx
   listeners:
   - name: https
-    hostname: "*.${local.domain}"
+    hostname: "*.${domain}"
     protocol: HTTPS
     port: 443
     tls:
@@ -23,8 +20,3 @@ spec:
     allowedRoutes:
       namespaces:
         from: All
-YAML
-  depends_on = [
-    null_resource.wait_ngf,
-  ]
-}

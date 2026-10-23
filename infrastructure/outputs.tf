@@ -35,6 +35,10 @@ output "nameservers" {
   value = module.infra.nameservers
 }
 
+output "dns_ip" {
+  value = module.infra.dns_ip
+}
+
 output "domain" {
   value = module.infra.domain
 }
@@ -49,4 +53,12 @@ output "harbor_hostname" {
 
 output "harbor_password" {
   value = nonsensitive(module.infra.harbor_password)
+}
+
+output "region" {
+  value = module.infra.region
+}
+
+output "k8s_datastore" {
+  value = module.infra.k8s_datastore
 }

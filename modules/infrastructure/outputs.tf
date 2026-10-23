@@ -34,6 +34,10 @@ output "nameservers" {
   value = var.nameservers
 }
 
+output "dns_ip" {
+  value = var.dns_ip
+}
+
 output "domain" {
   value = var.domain
 }
@@ -48,4 +52,12 @@ output "harbor_hostname" {
 
 output "harbor_password" {
   value = nonsensitive(random_password.admin_password.result)
+}
+
+output "region" {
+  value = var.region
+}
+
+output "k8s_datastore" {
+  value = var.vm_datastore
 }
