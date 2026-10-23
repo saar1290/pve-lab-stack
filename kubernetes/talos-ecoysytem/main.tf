@@ -1,0 +1,17 @@
+module "talos-ecosystem" {
+  source = "../../modules/kubernetes/talos-ecosystem"
+  cert_manager_version = "1.21.3"
+  kube_vip_version = "v1.3.1"
+  kube_vip_cloud_provider_version = "v0.0.13"
+  nginx_gateway_fabric_version = "2.8.0"
+  gateway_api_version = "v1.6.3"
+  vault_version = "0.34.1"
+  proxmox_csi_version = "0.5.13"
+  organization = "Saar Lab"
+  organizational_unit = "DevOps"
+  country = "IL"
+  province = "Haifa"
+  locality = "Israel"
+  ingress_ip = "10.0.0.200"
+  lb_ip_range = "10.0.0.201-10.0.0.209"
+}
