@@ -3,6 +3,11 @@ provider "kubernetes" {
   config_path    = "${pathexpand("~/.kube/config.yaml")}"
 }
 
+provider "kubectl" {
+  config_context = "argocd-cluster"
+  config_path    = "${pathexpand("~/.kube/config.yaml")}"
+}
+
 provider "proxmox" {
   endpoint = "https://${local.proxmox_host}:8006/"
   insecure = true

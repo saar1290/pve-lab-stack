@@ -1,5 +1,5 @@
 resource "kubernetes_manifest" "ecosystem_project" {
-  manifest = yamlencode(<<-YAML
+  manifest = yamldecode(<<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:

@@ -5,6 +5,11 @@ resource "local_file" "cert_manager_values" {
   filename = "${path.root}/../../kubernetes/gitops/cert-manager/values.yaml"
 }
 
+resource "tls_private_key" "rsa-4096-cert-manager" {
+  algorithm = "RSA"
+  rsa_bits  = 4096
+}
+
 # Request certificate for cert-manager subCA
 resource "tls_cert_request" "csr_cert_manager" {
   private_key_pem = tls_private_key.rsa-4096-cert-manager.private_key_pem
@@ -34,11 +39,11 @@ resource "tls_locally_signed_cert" "cert_manager_ca_cert" {
 }
 
 resource "local_file" "cert_manager_ca_key_pair" {
-  content  = templatefile("${path.module}/cert-manager/ca-key-pair.yaml", {
-    tls.crt = tls_locally_signed_cert.cert_manager_ca_cert.cert_pem
-    tls.key = tls_private_key.rsa-4096-cert-manager.private_key_pem
+  content  = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", {
+    tls_crt = base64encode(tls_locally_signed_cert.cert_manager_ca_cert.cert_pem)
+    tls_key = base64encode(trimspace(tls_private_key.rsa-4096-cert-manager.private_key_pem))
   })
-  filename = "${path.root}/../../kubernetes/gitops/cert-manager/ca-key-pair.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/cert-manager/ca-key-pair.yaml"
 }
 
 resource "kubernetes_manifest" "cert_manager_argocd_application" {
@@ -56,12 +61,12 @@ spec:
       targetRevision: ${var.cert_manager_version}
       helm:
         valueFiles:
-        - $values/kubernetes/gitops/cert-manager/values.yaml
+        - $values/kubernetes/gitops/ecosystem/cert-manager/values.yaml
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/cert-manager/cluster-issuer.yaml"
+      path: "kubernetes/gitops/ecosystem/cert-manager/cluster-issuer.yaml"
       targetRevision: HEAD
   destination:
     name: "${local.cluster_name}-admin@${local.cluster_name}"

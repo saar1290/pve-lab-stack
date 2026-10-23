@@ -6,14 +6,14 @@ resource "local_file" "nginx_gateway_fabric_values" {
     ingress_ip      = var.ingress_ip
     harbor_hostname = local.harbor_hostname
   })
-  filename = "${path.root}/../../kubernetes/gitops/nginx-gateway-fabric/values.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/values.yaml"
 }
 
 resource "local_file" "gateway" {
   content  = templatefile("${path.module}/nginx-gateway-fabric/gateway.yaml.tpl", {
     domain        = local.domain
   })
-  filename = "${path.root}/../../kubernetes/gitops/nginx-gateway-fabric/gateway.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/gateway.yaml"
 }
 
 resource "kubernetes_manifest" "nginx_gateway_fabric_argocd_application" {
@@ -31,12 +31,12 @@ spec:
       targetRevision: ${var.nginx_gateway_fabric_version}
       helm:
         valueFiles:
-        - "$values/kubernetes/gitops/nginx-gateway-fabric/values.yaml"
+        - "$values/kubernetes/gitops/ecosystem/nginx-gateway-fabric/values.yaml"
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/nginx-gateway-fabric/gateway.yaml"
+      path: "kubernetes/gitops/ecosystem/nginx-gateway-fabric/gateway.yaml"
       targetRevision: HEAD
     - repoURL: "https://github.com/kubernetes-sigs/gateway-api/releases/download/${var.gateway_api_version}/standard-install.yaml"
       targetRevision: HEAD

@@ -1,5 +1,5 @@
 locals {
-  ssl_certs_dir   = "${path.root}/../../../ssl"
+  ssl_certs_dir   = "${path.root}/../../ssl"
   github_username = lookup(data.terraform_remote_state.infra.outputs, "github_username", "")
   harbor_hostname = lookup(data.terraform_remote_state.infra.outputs, "harbor_hostname", "")
   cluster_name    = lookup(data.terraform_remote_state.infra.outputs, "cluster_name", "")

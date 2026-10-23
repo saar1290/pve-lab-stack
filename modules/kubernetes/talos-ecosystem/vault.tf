@@ -2,7 +2,7 @@ resource "local_file" "vault_initializer_job" {
   content = templatefile("${path.module}/vault/vault-init-job.yaml.tpl", {
     harbor_hostname = local.harbor_hostname
   })
-  filename = "${path.root}/../../kubernetes/gitops/vault/vault-init-job.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/vault/vault-init-job.yaml"
 }
 
 resource "kubernetes_manifest" "vault_argocd_application" {
@@ -20,7 +20,7 @@ spec:
       targetRevision: ${var.vault_version}
       helm:
         valueFiles:
-        - "$values/kubernetes/gitops/vault/values.yaml"
+        - "$values/kubernetes/gitops/ecosystem/vault/values.yaml"
         parameters:
         - name: "injector.certs.caBundle"
           value: "${base64encode(trimspace(file("${local.ssl_certs_dir}/ca.crt")))}"
@@ -28,10 +28,10 @@ spec:
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/vault/rbac.yaml"
+      path: "kubernetes/gitops/ecosystem/vault/rbac.yaml"
       targetRevision: HEAD
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/vault/vault-init-job.yaml"
+      path: "kubernetes/gitops/ecosystem/vault/vault-init-job.yaml"
       targetRevision: HEAD
   destination:
     name: "${local.cluster_name}-admin@${local.cluster_name}"

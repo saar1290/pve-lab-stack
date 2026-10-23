@@ -45,11 +45,14 @@ resource "local_file" "proxmox_csi_lab_ca" {
   content = templatefile("${path.module}/proxmox-csi/lab-ca.yaml.tpl", {
     lab_ca = base64encode(file("${local.ssl_certs_dir}/ca.crt"))
   })
-  filename = "${path.root}/../../kubernetes/gitops/proxmox-csi/lab-ca.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/proxmox-csi/lab-ca.yaml"
 }
 
-resource "kubernetes_manifest" "proxmox_csi_argocd_application" {
-  manifest = yamldecode(<<-YAML
+# kubectl_manifest (not kubernetes_manifest): the token is unknown at plan time and the
+# Application CRD may not exist yet, both of which kubernetes_manifest rejects.
+resource "kubectl_manifest" "proxmox_csi_argocd_application" {
+  sensitive_fields = ["spec.sources"]
+  yaml_body        = <<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -63,7 +66,7 @@ spec:
       targetRevision: ${var.proxmox_csi_version}
       helm:
         valueFiles:
-        - "$values/kubernetes/gitops/proxmox-csi/values.yaml"
+        - "$values/kubernetes/gitops/ecosystem/proxmox-csi/values.yaml"
         parameters:
         - name: config.clusters[0].token_secret
           value: "${split("=", proxmox_user_token.csi.value)[1]}"
@@ -73,12 +76,11 @@ spec:
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/proxmox-csi/lab-ca.yaml"
+      path: "kubernetes/gitops/ecosystem/proxmox-csi/lab-ca.yaml"
       targetRevision: HEAD
   destination:
     name: "${local.cluster_name}-admin@${local.cluster_name}"
     namespace: "proxmox-csi"
-  
   syncPolicy:
     managedNamespaceMetadata:
       labels:
@@ -89,7 +91,6 @@ spec:
     syncOptions:
       - CreateNamespace=true
 YAML
-  )
 
   depends_on = [
     proxmox_user_token.csi,

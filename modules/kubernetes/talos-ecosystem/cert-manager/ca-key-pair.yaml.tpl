@@ -5,5 +5,5 @@ metadata:
   namespace: cert-manager
 type: Opaque
 data:
-  tls.crt: ${tls.crt}
-  tls.key: ${tls.key}
+  tls.crt: ${tls_crt}
+  tls.key: ${tls_key}
