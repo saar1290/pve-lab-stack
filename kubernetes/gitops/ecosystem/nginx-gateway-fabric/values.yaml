@@ -7,5 +7,4 @@ nginxGateway:
 nginx:
   image:
     repository: "harbor.lab.local/ghcr-proxy/nginx/nginx-gateway-fabric/nginx"
-  kind: daemonSet
 
