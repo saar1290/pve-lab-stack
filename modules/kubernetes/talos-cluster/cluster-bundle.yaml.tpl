@@ -95,7 +95,7 @@ spec:
             allowedRoles:
               - os:reader
             allowedKubernetesNamespaces:
-              - default
+              - kube-system
         - |
             cluster:
               externalCloudProvider:
