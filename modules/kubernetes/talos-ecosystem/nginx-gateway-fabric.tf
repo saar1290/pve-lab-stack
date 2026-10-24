@@ -3,6 +3,7 @@
 # kube-vip cloud provider assigns the LB IP; kube-vip DS ARP-announces it.
 resource "local_file" "nginx_gateway_fabric_values" {
   content = templatefile("${path.module}/nginx-gateway-fabric/values.yaml.tpl", {
+    ingress_ip      = var.ingress_ip
     harbor_hostname = local.harbor_hostname
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/values.yaml"

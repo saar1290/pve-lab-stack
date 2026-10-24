@@ -6,6 +6,7 @@ nginxGateway:
 
 nginx:
   service:
+    externalTrafficPolicy: Cluster
     loadBalancerIP: "10.0.0.200"
   image:
     repository: "harbor.lab.local/ghcr-proxy/nginx/nginx-gateway-fabric/nginx"
