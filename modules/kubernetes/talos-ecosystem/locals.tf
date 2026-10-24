@@ -14,5 +14,4 @@ locals {
   pve_ips                 = lookup(data.terraform_remote_state.infra.outputs, "pve_ips", "")
   proxmox_host            = lookup(data.terraform_remote_state.infra.outputs, "proxmox_host", "")
   k8s_datastore           = lookup(data.terraform_remote_state.infra.outputs, "vm_datastore", "")
-  region                  = lookup(data.terraform_remote_state.infra.outputs, "region", "")
 }

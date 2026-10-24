@@ -2,7 +2,6 @@ config:
   clusters:
   - insecure: false
     url: https://prox.lab.local:8006/api2/json
-    region: saar-lab
 
 storageClass:
   - name: proxmox-csi
