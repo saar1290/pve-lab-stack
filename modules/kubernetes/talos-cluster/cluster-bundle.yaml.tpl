@@ -68,9 +68,10 @@ spec:
               install:
                 disk: /dev/sda
         - | 
-            machine:
-              nodeLabels:
-                topology.kubernetes.io/region: ${region}
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            labels:
+              topology.kubernetes.io/region: ${region}
         - |
             apiVersion: v1alpha1
             kind: RegistryTLSConfig
@@ -187,9 +188,10 @@ spec:
               install:
                 disk: /dev/sda
         - | 
-            machine:
-              nodeLabels:
-                topology.kubernetes.io/region: ${region}
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            labels:
+              topology.kubernetes.io/region: ${region}
         - |
             apiVersion: v1alpha1
             kind: RegistryTLSConfig
