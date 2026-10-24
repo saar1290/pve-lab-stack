@@ -3,7 +3,6 @@
 # kube-vip cloud provider assigns the LB IP; kube-vip DS ARP-announces it.
 resource "local_file" "nginx_gateway_fabric_values" {
   content = templatefile("${path.module}/nginx-gateway-fabric/values.yaml.tpl", {
-    ingress_ip      = var.ingress_ip
     harbor_hostname = local.harbor_hostname
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/values.yaml"
@@ -11,7 +10,8 @@ resource "local_file" "nginx_gateway_fabric_values" {
 
 resource "local_file" "gateway" {
   content = templatefile("${path.module}/nginx-gateway-fabric/gateway.yaml.tpl", {
-    domain = local.domain
+    domain     = local.domain
+    ingress_ip = var.ingress_ip
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/gateway.yaml"
 }
@@ -43,16 +43,10 @@ spec:
       targetRevision: HEAD
     - repoURL: "https://github.com/kubernetes-sigs/gateway-api"
       path: "config/crd"
-      targetRevision: HEAD
-      kustomize:
-        components:
-          - kustomization.yaml
+      targetRevision: ${var.gateway_api_version}
     - repoURL: "https://github.com/nginx/nginx-gateway-fabric"
       path: "config/crd"
-      targetRevision: HEAD
-      kustomize:
-        components:
-          - kustomization.yaml
+      targetRevision: v${var.nginx_gateway_fabric_version}
   destination:
     name: "${local.talos_cluster}"
     namespace: "nginx-gateway-fabric"

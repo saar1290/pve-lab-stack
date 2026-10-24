@@ -7,6 +7,11 @@ metadata:
     cert-manager.io/cluster-issuer: ca-issuer
 spec:
   gatewayClassName: nginx
+  # NGF v2.8 has no nginx.service.annotations Helm value; infrastructure annotations
+  # are propagated to the generated data-plane Service, where kube-vip reads the IP.
+  infrastructure:
+    annotations:
+      kube-vip.io/loadbalancerIPs: "${ingress_ip}"
   listeners:
   - name: https
     hostname: "*.${domain}"

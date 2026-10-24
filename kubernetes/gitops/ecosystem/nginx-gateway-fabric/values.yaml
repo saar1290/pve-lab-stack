@@ -8,7 +8,4 @@ nginx:
   image:
     repository: "harbor.lab.local/ghcr-proxy/nginx/nginx-gateway-fabric/nginx"
   kind: daemonSet
-  service:
-    annotations:
-      kube-vip.io/loadbalancerIPs: "10.0.0.200"
 
