@@ -9,8 +9,6 @@ resource "terraform_data" "window_set_hosts" {
     argocd_grpc_hostname = var.argocd_grpc_hostname
     management_hostname  = var.management_hostname
     management_ip        = var.management_ip
-    vault_hostname       = var.vault_hostname
-    vault_ip             = var.vault_ip
     talos_vip            = var.talos_vip
     talos_hostname       = var.talos_hostname
     argocd_ip            = var.argocd_ip
@@ -19,7 +17,7 @@ resource "terraform_data" "window_set_hosts" {
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
     working_dir = "${path.root}/.."
-    command     = "& './scripts/services/add-hosts.ps1' -PROXMoxHost '${self.triggers_replace.proxmox_host}' -PVENodes '${self.triggers_replace.pve_nodes}' -PVEIPs '${self.triggers_replace.pve_ips}' -HarborHostname '${self.triggers_replace.harbor_hostname}' -HarborIP '${self.triggers_replace.harbor_ip}' -ArgoCDHostname '${self.triggers_replace.argocd_hostname}' -ArgoCDGrpcHostname '${self.triggers_replace.argocd_grpc_hostname}' -ManagementHostname '${self.triggers_replace.management_hostname}' -ManagementIP '${self.triggers_replace.management_ip}' -VaultHostname '${self.triggers_replace.vault_hostname}' -VaultIP '${self.triggers_replace.vault_ip}' -ArgoCDIP '${self.triggers_replace.argocd_ip}' -TalosVIP '${self.triggers_replace.talos_vip}' -TalosHostname '${self.triggers_replace.talos_hostname}' -Domain '${self.triggers_replace.domain}'"
+    command     = "& './scripts/services/add-hosts.ps1' -PROXMoxHost '${self.triggers_replace.proxmox_host}' -PVENodes '${self.triggers_replace.pve_nodes}' -PVEIPs '${self.triggers_replace.pve_ips}' -HarborHostname '${self.triggers_replace.harbor_hostname}' -HarborIP '${self.triggers_replace.harbor_ip}' -ArgoCDHostname '${self.triggers_replace.argocd_hostname}' -ArgoCDGrpcHostname '${self.triggers_replace.argocd_grpc_hostname}' -ManagementHostname '${self.triggers_replace.management_hostname}' -ManagementIP '${self.triggers_replace.management_ip}' -ArgoCDIP '${self.triggers_replace.argocd_ip}' -TalosVIP '${self.triggers_replace.talos_vip}' -TalosHostname '${self.triggers_replace.talos_hostname}' -Domain '${self.triggers_replace.domain}'"
   }
 
   depends_on = [

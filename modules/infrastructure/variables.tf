@@ -216,16 +216,6 @@ variable "argocd_grpc_hostname" {
   type        = string
 }
 
-variable "vault_hostname" {
-  description = "The hostname for the Vault service"
-  type        = string
-}
-
-variable "vault_ip" {
-  description = "The IP address for the Vault service"
-  type        = string
-}
-
 variable "argocd_ip" {
   description = "The IP address for the ArgoCD service"
   type        = string

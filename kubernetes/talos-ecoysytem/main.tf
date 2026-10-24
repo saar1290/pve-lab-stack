@@ -6,7 +6,6 @@ module "talos-ecosystem" {
   nginx_gateway_fabric_version    = "2.8.0"
   gateway_api_version             = "v1.6.3"
   proxmox_csi_version             = "0.5.13"
-  vault_version                   = "0.34.1"
   organization                    = "Saar Lab"
   organizational_unit             = "DevOps"
   country                         = "IL"

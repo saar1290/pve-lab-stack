@@ -28,11 +28,6 @@ variable "proxmox_csi_version" {
   type        = string
 }
 
-variable "vault_version" {
-  description = "Vault Helm chart version"
-  type        = string
-}
-
 variable "lb_ip_range" {
   description = "IP range for kube-vip LoadBalancer IP allocation"
   type        = string

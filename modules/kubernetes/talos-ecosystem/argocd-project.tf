@@ -12,7 +12,6 @@ spec:
     - "https://github.com/${local.github_username}/pve-lab-stack"
     - "ghcr.io/sergelogvinov/charts"
     - "ghcr.io/nginx/charts"
-    - "https://helm.releases.hashicorp.com"
     - "https://charts.jetstack.io"
     - "https://github.com/kubernetes-sigs/gateway-api"
     - "https://github.com/nginx/nginx-gateway-fabric"

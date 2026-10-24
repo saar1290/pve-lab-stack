@@ -41,8 +41,6 @@ module "infra" {
   nameservers = ["10.0.0.53", "10.0.0.138", "8.8.8.8"]
 
   # A records to create in the DNSmasq LXC container.
-  vault_hostname       = "vault.lab.local"
-  vault_ip             = "10.0.0.200"
   argocd_hostname      = "argocd.lab.local"
   argocd_grpc_hostname = "argocd-grpc.lab.local"
   argocd_ip            = "10.0.0.107"
