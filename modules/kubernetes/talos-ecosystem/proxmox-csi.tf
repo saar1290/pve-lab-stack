@@ -36,6 +36,7 @@ resource "local_file" "proxmox_csi_values" {
   content = templatefile("${path.module}/proxmox-csi/values.yaml.tpl", {
     proxmox_host  = local.proxmox_host
     k8s_datastore = local.k8s_datastore
+    region        = local.region
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/proxmox-csi/values.yaml"
 }

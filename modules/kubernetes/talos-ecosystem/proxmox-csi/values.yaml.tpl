@@ -2,6 +2,7 @@ config:
   clusters:
   - insecure: false
     url: https://${proxmox_host}:8006/api2/json
+    region: ${region}
 
 storageClass:
   - name: proxmox-csi

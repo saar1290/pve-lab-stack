@@ -89,14 +89,12 @@ spec:
             extraArgs:
               cloud-provider: external
         - |
-            machine:
-              features:
-                kubernetesTalosAPIAccess:
-                  enabled: true
-                  allowedRoles:
-                    - os:reader
-                  allowedKubernetesNamespaces:
-                    - kube-system
+            apiVersion: v1alpha1
+            kind: KubeTalosAPIAccessConfig
+            allowedRoles:
+              - os:reader
+            allowedKubernetesNamespaces:
+              - default
             cluster:
               externalCloudProvider:
                 enabled: true
