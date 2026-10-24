@@ -3,12 +3,12 @@ config:
   - insecure: false
     url: https://${proxmox_host}:8006/api2/json
     region: ${region}
-    storage: ${k8s_datastore}
 
 storageClass:
   - name: proxmox-csi
     reclaimPolicy: Delete
     fstype: ext4
+    storage: ${k8s_datastore}
     ssd: true
     cache: none          # Ceph RBD: bypass host page cache for consistent writes
     mountOptions:

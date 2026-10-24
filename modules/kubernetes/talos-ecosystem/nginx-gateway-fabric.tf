@@ -29,7 +29,7 @@ metadata:
 spec:
   project: ecosystem
   sources:
-    - repoURL: "oci://${local.harbor_hostname}/ghcr-proxy/nginx/charts/nginx-gateway-fabric"
+    - repoURL: "ghcr.io/nginx/charts"
       chart: nginx-gateway-fabric
       targetRevision: ${var.nginx_gateway_fabric_version}
       helm:
@@ -41,12 +41,18 @@ spec:
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
       path: "kubernetes/gitops/ecosystem/nginx-gateway-fabric"
       targetRevision: HEAD
-    # - repoURL: "https://github.com/kubernetes-sigs/gateway-api"
-    #   path: "config/crd"
-    #   targetRevision: HEAD
-    #   kustomize:
-    #     components:
-    #       - kustomization.yaml
+    - repoURL: "https://github.com/kubernetes-sigs/gateway-api"
+      path: "config/crd"
+      targetRevision: HEAD
+      kustomize:
+        components:
+          - kustomization.yaml
+    - repoURL: "https://github.com/nginx/nginx-gateway-fabric"
+      path: "config/crd"
+      targetRevision: HEAD
+      kustomize:
+        components:
+          - kustomization.yaml
   destination:
     name: "${local.talos_cluster}"
     namespace: "nginx-gateway-fabric"
