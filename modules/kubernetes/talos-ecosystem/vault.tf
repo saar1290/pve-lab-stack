@@ -6,6 +6,7 @@ resource "local_file" "vault_initializer_job" {
 }
 
 resource "kubernetes_manifest" "vault_argocd_application" {
+  provider = kubernetes.argocd
   manifest = yamldecode(<<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -34,7 +35,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/vault/vault-init-job.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.destination_cluster}"
+    name: "${local.talos_cluster}"
     namespace: "vault"
   syncPolicy:
     automated:

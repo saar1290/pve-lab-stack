@@ -1,4 +1,5 @@
 resource "kubernetes_manifest" "ecosystem_project" {
+  provider = kubernetes.argocd
   manifest = yamldecode(<<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject

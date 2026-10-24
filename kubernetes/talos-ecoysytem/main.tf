@@ -14,4 +14,5 @@ module "talos-ecosystem" {
   locality                        = "Israel"
   ingress_ip                      = "10.0.0.200"
   lb_ip_range                     = "10.0.0.201-10.0.0.209"
+  argocd_password                 = "7VIFG5yE-qaPbyHQ"
 }

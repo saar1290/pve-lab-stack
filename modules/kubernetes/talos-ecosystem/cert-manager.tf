@@ -2,7 +2,7 @@ resource "local_file" "cert_manager_values" {
   content = templatefile("${path.module}/cert-manager/values.yaml.tpl", {
     harbor_hostname = local.harbor_hostname
   })
-  filename = "${path.root}/../../kubernetes/gitops/cert-manager/values.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/cert-manager/values.yaml"
 }
 
 resource "tls_private_key" "rsa-4096-cert-manager" {
@@ -47,6 +47,7 @@ resource "local_file" "cert_manager_ca_key_pair" {
 }
 
 resource "kubernetes_manifest" "cert_manager_argocd_application" {
+  provider = kubernetes.argocd
   manifest = yamldecode(<<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -69,7 +70,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/cert-manager/cluster-issuer.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.destination_cluster}"
+    name: "${local.talos_cluster}"
     namespace: "cert-manager"
   syncPolicy:
     automated:

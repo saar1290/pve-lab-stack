@@ -61,3 +61,7 @@ output "region" {
 output "k8s_datastore" {
   value = var.vm_datastore
 }
+
+output "argocd_grpc_hostname" {
+  value = var.argocd_grpc_hostname
+}

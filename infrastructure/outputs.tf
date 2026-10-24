@@ -62,3 +62,7 @@ output "region" {
 output "k8s_datastore" {
   value = module.infra.k8s_datastore
 }
+
+output "argocd_grpc_hostname" {
+  value = module.infra.argocd_grpc_hostname
+}

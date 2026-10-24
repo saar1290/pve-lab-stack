@@ -22,6 +22,7 @@ resource "local_file" "kube_vip_lb" {
 }
 
 resource "kubernetes_manifest" "kube_vip_cloud_controller_argocd_application" {
+  provider = kubernetes.argocd
   manifest = yamldecode(<<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -35,7 +36,7 @@ spec:
     path: 'kubernetes/gitops/ecosystem/kube-vip'
     targetRevision: HEAD
   destination:
-    name: "${local.destination_cluster}"
+    name: "${local.talos_cluster}"
     namespace: kube-system
   syncPolicy:
     automated:

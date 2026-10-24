@@ -17,6 +17,7 @@ resource "local_file" "gateway" {
 }
 
 resource "kubernetes_manifest" "nginx_gateway_fabric_argocd_application" {
+  provider = kubernetes.argocd
   manifest = yamldecode(<<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -41,7 +42,7 @@ spec:
     - repoURL: "https://github.com/kubernetes-sigs/gateway-api/releases/download/${var.gateway_api_version}/standard-install.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.destination_cluster}"
+    name: "${local.talos_cluster}"
     namespace: "nginx-gateway-fabric"
   syncPolicy:
     automated:

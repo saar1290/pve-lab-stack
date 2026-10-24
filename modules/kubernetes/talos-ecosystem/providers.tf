@@ -1,9 +1,23 @@
 provider "kubernetes" {
+  alias = "talos"
+  config_context = "${local.talos_cluster}"
+  config_path    = pathexpand("~/.kube/config.yaml")
+}
+
+provider "kubernetes" {
+  alias = "argocd"
   config_context = "argocd-cluster"
   config_path    = pathexpand("~/.kube/config.yaml")
 }
 
+provider "argocd" {
+  server_addr = "${local.argocd_grpc_hostname}:443"
+  username = "admin"
+  password = "${var.argocd_password}"
+}
+
 provider "kubectl" {
+  alias = "argocd"
   config_context = "argocd-cluster"
   config_path    = pathexpand("~/.kube/config.yaml")
 }

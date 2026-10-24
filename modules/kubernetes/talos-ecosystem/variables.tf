@@ -67,3 +67,9 @@ variable "locality" {
   description = "Locality for the cluster"
   type        = string
 }
+
+variable "argocd_password" {
+  description = "Password for the Argo CD admin user"
+  type        = string
+  sensitive   = true
+}

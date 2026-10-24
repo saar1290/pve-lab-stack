@@ -1,9 +1,9 @@
 # Copy the talos kubeconfig to the bootstrap host
-ssh ubuntu@10.0.0.106 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab > ~/.kube/config.talos && echo "export KUBECONFIG=.kube/config:.kube/config.talos" >> ~/.bashrc'
+ssh ubuntu@management.lab.local 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab > ~/.kube/config.talos && echo "export KUBECONFIG=.kube/config:.kube/config.talos" >> ~/.bashrc'
 
 # Copy the kubeconfig/talosconfig from the remote host to the local machine
-ssh ubuntu@10.0.0.106 clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab > ~\.kube\config.yaml
-ssh ubuntu@10.0.0.106 kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o json | jq -r '.data.talosconfig' | base64 -d > ~\.talos\config
+ssh ubuntu@management.lab.local clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab > ~\.kube\config.yaml
+ssh ubuntu@management.lab.local kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o json | jq -r '.data.talosconfig' | base64 -d > ~\.talos\config
 
 # Merge the kubeconfig files for the management cluster and the ArgoCD cluster into the main kubeconfig
 kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\management-cluster.yaml --override
