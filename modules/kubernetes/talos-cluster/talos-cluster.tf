@@ -23,6 +23,7 @@ resource "local_file" "cluster_bundle" {
     worker_cores       = var.worker_cores
     worker_memory      = var.worker_memory
     worker_disk_size   = var.worker_disk_size
+    region             = local.region
   })
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/cluster-bundle.yaml"
 }
