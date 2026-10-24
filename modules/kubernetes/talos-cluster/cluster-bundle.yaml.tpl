@@ -95,6 +95,7 @@ spec:
               - os:reader
             allowedKubernetesNamespaces:
               - default
+        - |
             cluster:
               externalCloudProvider:
                 enabled: true
