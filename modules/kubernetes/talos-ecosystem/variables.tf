@@ -23,13 +23,13 @@ variable "gateway_api_version" {
   type        = string
 }
 
-variable "vault_version" {
-  description = "Vault Helm chart version"
+variable "proxmox_csi_version" {
+  description = "Proxmox CSI Helm chart version"
   type        = string
 }
 
-variable "proxmox_csi_version" {
-  description = "Proxmox CSI Driver Helm chart version"
+variable "vault_version" {
+  description = "Vault Helm chart version"
   type        = string
 }
 

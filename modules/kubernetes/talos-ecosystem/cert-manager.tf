@@ -46,14 +46,16 @@ resource "local_file" "cert_manager_ca_key_pair" {
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/cert-manager/ca-key-pair.yaml"
 }
 
-resource "kubernetes_manifest" "cert_manager_argocd_application" {
-  provider = kubernetes.argocd
-  manifest = yamldecode(<<-YAML
+resource "kubectl_manifest" "cert_manager_argocd_application" {
+  provider  = kubectl.argocd
+  yaml_body = <<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: cert-manager
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   project: ecosystem
   sources:
@@ -67,7 +69,7 @@ spec:
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/ecosystem/cert-manager/cluster-issuer.yaml"
+      path: "kubernetes/gitops/ecosystem/cert-manager"
       targetRevision: HEAD
   destination:
     name: "${local.talos_cluster}"
@@ -79,7 +81,6 @@ spec:
     syncOptions:
       - CreateNamespace=true
 YAML
-  )
 
   depends_on = [
     local_file.cert_manager_values,

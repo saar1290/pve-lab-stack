@@ -21,7 +21,3 @@ output "gateway_api_version" {
 output "vault_version" {
   value = var.vault_version
 }
-
-output "proxmox_csi_version" {
-  value = var.proxmox_csi_version
-}

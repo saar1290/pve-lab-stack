@@ -5,14 +5,16 @@ resource "local_file" "vault_initializer_job" {
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/vault/vault-init-job.yaml"
 }
 
-resource "kubernetes_manifest" "vault_argocd_application" {
-  provider = kubernetes.argocd
-  manifest = yamldecode(<<-YAML
+resource "kubectl_manifest" "vault_argocd_application" {
+  provider  = kubectl.argocd
+  yaml_body = <<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: vault
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   project: ecosystem
   sources:
@@ -44,5 +46,4 @@ spec:
     syncOptions:
       - CreateNamespace=true
 YAML
-  )
 }

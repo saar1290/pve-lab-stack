@@ -21,18 +21,20 @@ resource "local_file" "kube_vip_lb" {
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/kube-vip/load-balancer.yaml"
 }
 
-resource "kubernetes_manifest" "kube_vip_cloud_controller_argocd_application" {
-  provider = kubernetes.argocd
-  manifest = yamldecode(<<-YAML
+resource "kubectl_manifest" "kube_vip_cloud_controller_argocd_application" {
+  provider  = kubectl.argocd
+  yaml_body = <<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: kube-vip
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   project: ecosystem
   source:
-    repoURL: 'https://github.com/${local.github_username}/pve-lab-stack'
+    repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
     path: 'kubernetes/gitops/ecosystem/kube-vip'
     targetRevision: HEAD
   destination:
@@ -43,7 +45,6 @@ spec:
       prune: true
       selfHeal: true
 YAML
-  )
 
   depends_on = [
     local_file.kube_vip_cloud_controller_deployment,

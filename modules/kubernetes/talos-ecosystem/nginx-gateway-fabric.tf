@@ -16,18 +16,20 @@ resource "local_file" "gateway" {
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/gateway.yaml"
 }
 
-resource "kubernetes_manifest" "nginx_gateway_fabric_argocd_application" {
-  provider = kubernetes.argocd
-  manifest = yamldecode(<<-YAML
+resource "kubectl_manifest" "nginx_gateway_fabric_argocd_application" {
+  provider  = kubectl.argocd
+  yaml_body = <<-YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: nginx-gateway-fabric
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   project: ecosystem
   sources:
-    - repoURL: 'oci://${local.harbor_hostname}/ghcr-proxy/nginx/charts/nginx-gateway-fabric'
+    - repoURL: "oci://${local.harbor_hostname}/ghcr-proxy/nginx/charts/nginx-gateway-fabric"
       chart: nginx-gateway-fabric
       targetRevision: ${var.nginx_gateway_fabric_version}
       helm:
@@ -37,10 +39,14 @@ spec:
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/ecosystem/nginx-gateway-fabric/gateway.yaml"
+      path: "kubernetes/gitops/ecosystem/nginx-gateway-fabric"
       targetRevision: HEAD
-    - repoURL: "https://github.com/kubernetes-sigs/gateway-api/releases/download/${var.gateway_api_version}/standard-install.yaml"
-      targetRevision: HEAD
+    # - repoURL: "https://github.com/kubernetes-sigs/gateway-api"
+    #   path: "config/crd"
+    #   targetRevision: HEAD
+    #   kustomize:
+    #     components:
+    #       - kustomization.yaml
   destination:
     name: "${local.talos_cluster}"
     namespace: "nginx-gateway-fabric"
@@ -49,9 +55,9 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
+      - ServerSideApply=true
       - CreateNamespace=true
 YAML
-  )
 
   depends_on = [
     local_file.nginx_gateway_fabric_values,

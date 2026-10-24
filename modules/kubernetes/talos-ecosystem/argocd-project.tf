@@ -10,10 +10,11 @@ spec:
   description: "Ecosystem project for ArgoCD"
   sourceRepos:
     - "https://github.com/${local.github_username}/pve-lab-stack"
-    - "oci://${local.harbor_hostname}/ghcr-proxy/sergelogvinov/charts"
+    - "ghcr.io/sergelogvinov/charts"
     - "oci://${local.harbor_hostname}/ghcr-proxy/nginx/charts/nginx-gateway-fabric"
     - "https://helm.releases.hashicorp.com"
     - "https://charts.jetstack.io"
+    - "https://github.com/kubernetes-sigs/gateway-api"
   destinations:
     - namespace: "*"
       server: "*"

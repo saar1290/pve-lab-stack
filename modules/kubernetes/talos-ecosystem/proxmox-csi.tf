@@ -38,7 +38,7 @@ resource "local_file" "proxmox_csi_values" {
     region        = local.region
     k8s_datastore = local.k8s_datastore
   })
-  filename = "${path.root}/../../kubernetes/gitops/proxmox-csi/values.yaml"
+  filename = "${path.root}/../../kubernetes/gitops/ecosystem/proxmox-csi/values.yaml"
 }
 
 resource "local_file" "proxmox_csi_lab_ca" {
@@ -59,10 +59,12 @@ kind: Application
 metadata:
   name: proxmox-csi
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   project: ecosystem
   sources:
-    - repoURL: "oci://${local.harbor_hostname}/ghcr-proxy/sergelogvinov/charts"
+    - repoURL: "ghcr.io/sergelogvinov/charts"
       chart: proxmox-csi-plugin
       targetRevision: ${var.proxmox_csi_version}
       helm:
@@ -77,7 +79,7 @@ spec:
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/ecosystem/proxmox-csi/lab-ca.yaml"
+      path: "kubernetes/gitops/ecosystem/proxmox-csi"
       targetRevision: HEAD
   destination:
     name: "${local.talos_cluster}"
