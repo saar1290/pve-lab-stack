@@ -31,10 +31,7 @@ spec:
       targetRevision: HEAD
       ref: values
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/ecosystem/vault/rbac.yaml"
-      targetRevision: HEAD
-    - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
-      path: "kubernetes/gitops/ecosystem/vault/vault-init-job.yaml"
+      path: "kubernetes/gitops/ecosystem/vault"
       targetRevision: HEAD
   destination:
     name: "${local.talos_cluster}"

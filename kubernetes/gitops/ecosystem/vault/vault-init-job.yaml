@@ -3,10 +3,6 @@ kind: Job
 metadata:
   name: vault-initializer
   namespace: vault
-  annotations:
-    argocd.argoproj.io/hook: PreSync
-    argocd.argoproj.io/hook-delete-policy: HookSucceeded
-    argocd.argoproj.io/sync-wave: "-1"
 spec:
   template:
     spec:

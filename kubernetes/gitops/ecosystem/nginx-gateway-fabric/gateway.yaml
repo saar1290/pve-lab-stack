@@ -12,9 +12,6 @@ spec:
   infrastructure:
     annotations:
       kube-vip.io/loadbalancerIPs: "10.0.0.200"
-  allowedListeners:
-    namespaces:
-      from: All
   listeners:
   - name: https
     hostname: "*.lab.local"
