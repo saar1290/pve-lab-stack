@@ -34,7 +34,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/vault/vault-init-job.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.cluster_name}-admin@${local.cluster_name}"
+    name: "${local.destination_cluster}"
     namespace: "vault"
   syncPolicy:
     automated:

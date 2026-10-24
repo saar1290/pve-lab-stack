@@ -1,5 +1,5 @@
 resource "local_file" "cert_manager_values" {
-  content  = templatefile("${path.module}/cert-manager/values.yaml.tpl", {
+  content = templatefile("${path.module}/cert-manager/values.yaml.tpl", {
     harbor_hostname = local.harbor_hostname
   })
   filename = "${path.root}/../../kubernetes/gitops/cert-manager/values.yaml"
@@ -39,7 +39,7 @@ resource "tls_locally_signed_cert" "cert_manager_ca_cert" {
 }
 
 resource "local_file" "cert_manager_ca_key_pair" {
-  content  = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", {
+  content = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", {
     tls_crt = base64encode(tls_locally_signed_cert.cert_manager_ca_cert.cert_pem)
     tls_key = base64encode(trimspace(tls_private_key.rsa-4096-cert-manager.private_key_pem))
   })
@@ -69,7 +69,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/cert-manager/cluster-issuer.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.cluster_name}-admin@${local.cluster_name}"
+    name: "${local.destination_cluster}"
     namespace: "cert-manager"
   syncPolicy:
     automated:

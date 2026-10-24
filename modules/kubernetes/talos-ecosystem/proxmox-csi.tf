@@ -34,8 +34,8 @@ resource "proxmox_user_token" "csi" {
 
 resource "local_file" "proxmox_csi_values" {
   content = templatefile("${path.module}/proxmox-csi/values.yaml.tpl", {
-    proxmox_host = local.proxmox_host
-    region       = local.region
+    proxmox_host  = local.proxmox_host
+    region        = local.region
     k8s_datastore = local.k8s_datastore
   })
   filename = "${path.root}/../../kubernetes/gitops/proxmox-csi/values.yaml"
@@ -79,7 +79,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/proxmox-csi/lab-ca.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.cluster_name}-admin@${local.cluster_name}"
+    name: "${local.destination_cluster}"
     namespace: "proxmox-csi"
   syncPolicy:
     managedNamespaceMetadata:

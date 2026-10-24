@@ -2,7 +2,7 @@
 # Claims the GatewayClass, processes HTTPRoutes, terminates TLS.
 # kube-vip cloud provider assigns the LB IP; kube-vip DS ARP-announces it.
 resource "local_file" "nginx_gateway_fabric_values" {
-  content  = templatefile("${path.module}/nginx-gateway-fabric/values.yaml.tpl", {
+  content = templatefile("${path.module}/nginx-gateway-fabric/values.yaml.tpl", {
     ingress_ip      = var.ingress_ip
     harbor_hostname = local.harbor_hostname
   })
@@ -10,8 +10,8 @@ resource "local_file" "nginx_gateway_fabric_values" {
 }
 
 resource "local_file" "gateway" {
-  content  = templatefile("${path.module}/nginx-gateway-fabric/gateway.yaml.tpl", {
-    domain        = local.domain
+  content = templatefile("${path.module}/nginx-gateway-fabric/gateway.yaml.tpl", {
+    domain = local.domain
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/nginx-gateway-fabric/gateway.yaml"
 }
@@ -26,7 +26,7 @@ metadata:
 spec:
   project: ecosystem
   sources:
-    - repoURL: 'oci://ghcr.io/nginx/charts/nginx-gateway-fabric'
+    - repoURL: 'oci://${local.harbor_hostname}/ghcr-proxy/nginx/charts/nginx-gateway-fabric'
       chart: nginx-gateway-fabric
       targetRevision: ${var.nginx_gateway_fabric_version}
       helm:
@@ -41,7 +41,7 @@ spec:
     - repoURL: "https://github.com/kubernetes-sigs/gateway-api/releases/download/${var.gateway_api_version}/standard-install.yaml"
       targetRevision: HEAD
   destination:
-    name: "${local.cluster_name}-admin@${local.cluster_name}"
+    name: "${local.destination_cluster}"
     namespace: "nginx-gateway-fabric"
   syncPolicy:
     automated:

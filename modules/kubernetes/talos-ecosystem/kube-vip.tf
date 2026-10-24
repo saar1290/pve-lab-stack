@@ -1,21 +1,21 @@
 resource "local_file" "kube_vip_cloud_controller_deployment" {
-  content  = templatefile("${path.module}/kube-vip/cloud-provider.yaml.tpl", {
-    harbor_hostname = local.harbor_hostname
+  content = templatefile("${path.module}/kube-vip/cloud-provider.yaml.tpl", {
+    harbor_hostname                 = local.harbor_hostname
     kube_vip_cloud_provider_version = var.kube_vip_cloud_provider_version
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/kube-vip/deployment.yaml"
 }
 
 resource "local_file" "kube_vip_config" {
-  content  = templatefile("${path.module}/kube-vip/config.yaml.tpl", {
+  content = templatefile("${path.module}/kube-vip/config.yaml.tpl", {
     lb_ip_range = var.lb_ip_range
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/kube-vip/config.yaml"
 }
 
 resource "local_file" "kube_vip_lb" {
-  content  = templatefile("${path.module}/kube-vip/load-balancer.yaml.tpl", {
-    harbor_hostname = local.harbor_hostname
+  content = templatefile("${path.module}/kube-vip/load-balancer.yaml.tpl", {
+    harbor_hostname  = local.harbor_hostname
     kube_vip_version = var.kube_vip_version
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/kube-vip/load-balancer.yaml"
@@ -35,7 +35,7 @@ spec:
     path: 'kubernetes/gitops/ecosystem/kube-vip'
     targetRevision: HEAD
   destination:
-    name: "${local.cluster_name}-admin@${local.cluster_name}"
+    name: "${local.destination_cluster}"
     namespace: kube-system
   syncPolicy:
     automated:
