@@ -21,6 +21,7 @@ spec:
       mode: Terminate
       certificateRefs:
       - name: global-tls-cert
+        group: ''
         kind: Secret
     allowedRoutes:
       namespaces:
