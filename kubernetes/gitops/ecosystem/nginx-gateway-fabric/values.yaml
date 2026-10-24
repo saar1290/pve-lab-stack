@@ -5,6 +5,8 @@ nginxGateway:
     enable: false # optional, stops usage telemetry in a lab
 
 nginx:
+  service:
+    loadBalancerIPs: ["10.0.0.200"]
   image:
     repository: "harbor.lab.local/ghcr-proxy/nginx/nginx-gateway-fabric/nginx"
 
