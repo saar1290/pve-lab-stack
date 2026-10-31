@@ -9,7 +9,7 @@ spec:
   gatewayClassName: nginx
   infrastructure:
     annotations:
-      kube-vip.io/loadbalancerIPs: "10.0.0.200"
+      metallb.io/loadBalancerIPs: "10.0.0.200"
   listeners:
   - name: https
     hostname: "*.lab.local"
