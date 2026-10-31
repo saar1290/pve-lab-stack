@@ -5,4 +5,4 @@ metadata:
   namespace: metallb-system
 spec:
   addresses: 
-  - "10.0.0.201-10.0.0.209"
+  - "10.0.0.200-10.0.0.209"
