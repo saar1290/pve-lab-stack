@@ -31,9 +31,24 @@ case "$ACTION" in
     fi
 
     echo "Destroying CephFS ${FS_NAME}"
-    umount "/mnt/pve/${FS_NAME}" || true
-    if ceph fs ls 2>/dev/null | grep -qw "$FS_NAME"; then
+    filesystems=$(ceph fs ls)
+    exists=false
+    while IFS= read -r line; do
+      if [[ -z "$line" || "$line" == "No filesystems enabled" ]]; then
+        continue
+      elif [[ "$line" =~ ^name:[[:space:]]+([^,]+),[[:space:]]+metadata[[:space:]]+pool: ]]; then
+        if [[ "${BASH_REMATCH[1]}" == "$FS_NAME" ]]; then
+          exists=true
+        fi
+      else
+        echo "Error: Unexpected output from ceph fs ls: $line" >&2
+        exit 1
+      fi
+    done <<< "$filesystems"
+    if [ "$exists" = true ]; then
       pveceph fs destroy "$FS_NAME" --remove-storages --remove-pools
+    else
+      echo "CephFS ${FS_NAME} is already absent"
     fi
     ;;
   storage)
@@ -45,8 +60,11 @@ case "$ACTION" in
     fi
 
     echo "Removing CephFS storage ${STORAGE_NAME}"
-    if pvesm status 2>/dev/null | grep -qw "$STORAGE_NAME"; then
-      pvesm remove "$STORAGE_NAME" || true
+    storage_status=$(pvesm status)
+    if printf '%s\n' "$storage_status" | awk -v name="$STORAGE_NAME" '$1 == name { found = 1 } END { exit !found }'; then
+      pvesm remove "$STORAGE_NAME"
+    else
+      echo "CephFS storage ${STORAGE_NAME} is already absent"
     fi
     ;;
   *)

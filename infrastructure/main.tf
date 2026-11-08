@@ -2,13 +2,19 @@ module "infra" {
   source = "../modules/infrastructure"
 
   # Network
-  subnet = "10.0.0.0/24"
+  subnet          = "192.168.100.0/24"
+  default_gateway = "192.168.100.1"
+  # DNS servers to use for resolving external names. These should be public DNS servers or the DNS servers provided by your ISP. The DNS server IPs should be reachable from the lab network.
+  nameservers = ["192.168.100.53", "10.0.0.138"]
 
   # Proxmox
-  proxmox_host             = "prox.lab.local"
-  proxmox_root_password    = "Pve2025!"
-  pve_nodes                = ["pve-node1", "pve-node2", "pve-node3"]
-  pve_ips                  = ["10.0.0.100", "10.0.0.101", "10.0.0.102"]
+  proxmox_host          = "prox.lab.local"
+  proxmox_root_password = "Pve2025!"
+  pve_nodes = [
+    { name = "pve-node-1", ip = "192.168.100.100" },
+    { name = "pve-node-2", ip = "192.168.100.101" },
+    { name = "pve-node-3", ip = "192.168.100.102" },
+  ]
   pve_ssh_private_key_path = "~/.ssh/id_ed25519"
   pve_ssh_public_key_path  = "~/.ssh/id_ed25519.pub"
   region                   = "saar-lab" # This is the region for the Proxmox VE cluster also its name in the Proxmox VE cluster configuration
@@ -32,27 +38,23 @@ module "infra" {
   ceph_db_partition_size  = "36GiB" # The size of the Ceph Database (DB) partition. This partition is used to store the metadata for Ceph OSDs, which helps improve read performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
 
   # dnsmasq LXC container for internal name resolution
-  dns_ip            = "10.0.0.53"
+  dns_ip            = "192.168.100.53"
   dns_lxc_cpu_cores = 1
   dns_lxc_memory    = 256
   dns_lxc_disk_size = 10
 
-  # DNS servers to use for resolving external names. These should be public DNS servers or the DNS servers provided by your ISP. The DNS server IPs should be reachable from the lab network.
-  nameservers = ["10.0.0.53", "10.0.0.138", "8.8.8.8"]
-
   # A records to create in the DNSmasq LXC container.
   argocd_hostname      = "argocd.lab.local"
   argocd_grpc_hostname = "argocd-grpc.lab.local"
-  argocd_ip            = "10.0.0.107"
+  argocd_ip            = "192.168.100.107"
   management_hostname  = "management.lab.local"
-  management_ip        = "10.0.0.106"
+  management_ip        = "192.168.100.106"
+  talos_vip            = "192.168.100.240"
+  talos_hostname       = "talos.lab.local"
 
   # Harbor LXC container for private container registry
-  talos_vip                    = "10.0.0.240"
-  talos_hostname               = "talos.lab.local"
-  harbor_ip                    = "10.0.0.104"
+  harbor_ip                    = "192.168.100.104"
   harbor_hostname              = "harbor.lab.local"
-  default_gateway              = "10.0.0.138"
   lxc_ubuntu_canonical_name    = "resolute raccoon"
   lxc_ubuntu_canonical_version = "26.04"
   harbor_version               = "v2.15.2"

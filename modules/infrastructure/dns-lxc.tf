@@ -7,10 +7,10 @@ locals {
       (var.argocd_grpc_hostname) = var.argocd_ip
       (var.management_hostname)  = var.management_ip
       (var.talos_hostname)       = var.talos_vip
-      (var.proxmox_host)         = var.pve_ips[0]
+      (var.proxmox_host)         = local.pve_ips[0]
       ("ns1.${var.domain}")      = var.dns_ip
     },
-    { for i, node in var.pve_nodes : node => var.pve_ips[i] }
+    { for i, node in local.pve_nodes : node => local.pve_ips[i] }
   )
   # Encode as "host1=ip1,host2=ip2,..." for the install script argument.
   dns_records_arg = join(",", [for host, ip in local.dns_a_records : "${host}=${ip}"])
@@ -19,7 +19,7 @@ locals {
 # LXC container for dnsmasq internal DNS server
 resource "proxmox_virtual_environment_container" "dns_lxc" {
   description  = "DNS Server LXC Managed by Terraform"
-  node_name    = try(var.pve_nodes[1], var.pve_nodes[0])
+  node_name    = try(local.pve_nodes[1], local.pve_nodes[0])
   tags         = ["lxc", "terraform", "ubuntu", "dns"]
   unprivileged = true
 

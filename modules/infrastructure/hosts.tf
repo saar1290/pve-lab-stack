@@ -1,8 +1,8 @@
 resource "terraform_data" "window_set_hosts" {
   triggers_replace = {
     proxmox_host         = var.proxmox_host
-    pve_nodes            = join(",", var.pve_nodes)
-    pve_ips              = join(",", var.pve_ips)
+    pve_nodes            = join(",", local.pve_nodes)
+    pve_ips              = join(",", local.pve_ips)
     harbor_hostname      = var.harbor_hostname
     harbor_ip            = var.harbor_ip
     argocd_hostname      = var.argocd_hostname

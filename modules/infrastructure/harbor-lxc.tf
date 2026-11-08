@@ -2,7 +2,7 @@
 # Unprivileged container with nesting enabled — sufficient for Docker CE
 resource "proxmox_virtual_environment_container" "harbor_lxc" {
   description   = "Harbor Container Registry LXC Managed by Terraform"
-  node_name     = try(var.pve_nodes[1], var.pve_nodes[0])
+  node_name     = try(local.pve_nodes[1], local.pve_nodes[0])
   tags          = ["lxc", "terraform", "ubuntu-${replace(var.lxc_ubuntu_canonical_version, ".", "-")}", "harbor-${replace(var.harbor_version, ".", "-")}"]
   unprivileged  = true
   start_on_boot = true

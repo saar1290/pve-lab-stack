@@ -13,9 +13,9 @@ ssh/*
 
 # Ignore auto-installer configuration files and final toml files
 auto-installer-mode.toml
-pve-node1.toml
-pve-node2.toml
-pve-node3.toml
+pve-node-1.toml
+pve-node-2.toml
+pve-node-3.toml
 SHA256SUMS
 
 # Ignore Packer files

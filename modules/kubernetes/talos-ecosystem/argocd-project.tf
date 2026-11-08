@@ -15,6 +15,7 @@ spec:
     - "https://charts.jetstack.io"
     - "https://github.com/kubernetes-sigs/gateway-api"
     - "https://github.com/nginx/nginx-gateway-fabric"
+    - "https://metallb.github.io/metallb"
   destinations:
     - namespace: "*"
       server: "*"

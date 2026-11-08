@@ -8,3 +8,9 @@ ssh ubuntu@management.lab.local kubectl get secret --kubeconfig .kube/config -n 
 # Merge the kubeconfig files for the management cluster and the ArgoCD cluster into the main kubeconfig
 kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\management-cluster.yaml --override
 kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\argocd-cluster.yaml --override
+
+# Set ArgoCD Password in Terraform variable for Windows environment
+$env:ARGOCD_AUTH_PASSWORD=""
+
+# Set ArgoCD Password in Terraform variable for Linux environment
+export ARGOCD_AUTH_PASSWORD=""

@@ -59,6 +59,8 @@ EOF
 # --- Finalization ---
 echo "Updating package lists and upgrading the system..."
 apt-get update && apt-get dist-upgrade -y
+# Ensure the Proxmox kernel meta-package is present so apt keeps delivering current kernels
+apt-get install -y proxmox-default-kernel
 
 echo "Repository configuration complete."
 
@@ -159,4 +161,13 @@ SFDISK
     fi
 fi
 echo "=== AIS first-boot partition script complete: $(date) ==="
+
+RUNNING_KERNEL=$(uname -r)
+NEWEST_KERNEL=$(dpkg-query -W -f='${Package}\n' 'proxmox-kernel-[0-9]*-pve-signed' 2>/dev/null \
+    | sed -e 's/^proxmox-kernel-//' -e 's/-signed$//' | sort -V | tail -1)
+echo "Running kernel: $RUNNING_KERNEL, newest installed: ${NEWEST_KERNEL:-none}"
+if [ -n "$NEWEST_KERNEL" ] && [ "$NEWEST_KERNEL" != "$RUNNING_KERNEL" ]; then
+    echo "Rebooting into $NEWEST_KERNEL..."
+    systemctl reboot
+fi
 

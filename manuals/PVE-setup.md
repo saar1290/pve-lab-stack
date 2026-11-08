@@ -147,19 +147,27 @@ The node will reboot automatically when done. Access the Web UI at `https://10.0
 
 #### Monitor the first-boot script
 
-After the node reboots and is reachable via SSH, you can follow the first-boot script progress in real time:
+After the nodes are reachable over SSH, run one command per PowerShell window
+on the Hyper-V host:
 
-```bash
-ssh root@pve-node<N> "tail -f /var/log/ais-first-boot.log"
+```powershell
+ssh root@192.168.100.100 "tail -n 100 -F /var/log/ais-first-boot.log"
+ssh root@192.168.100.101 "tail -n 100 -F /var/log/ais-first-boot.log"
+ssh root@192.168.100.102 "tail -n 100 -F /var/log/ais-first-boot.log"
 ```
 
-The log captures the full output of the script — repository setup, I/O scheduler tuning, and WAL/DB partition creation. When you see:
+Use the addresses from your answer files if different. Press **Ctrl+C** to
+stop monitoring; reconnect after any reboot. If SSH or the log is not yet
+available, wait for installation and first boot to start, then retry.
 
-```
-=== AIS first-boot script complete: ...
-```
+Before running IaC, check all three logs for errors and confirm the nodes are
+reachable after any kernel-update reboot. The `AIS first-boot partition script
+complete` message only marks the end of the partition section; it does **not**
+guarantee the script succeeded or that its later reboot has completed.
 
-the first-boot phase is done. If the file doesn't exist after SSH access, the script did not run — regenerate the ISO and reinstall (see note below).
+> **Known issue:** The current first-boot script requests 4 GiB for WAL plus
+> 40 GiB for DB on the default 40 GiB WAL/DB disk. This cannot fit; check the
+> partitioning output and resolve it before enabling Ceph in IaC.
 
 > **Customising the answer files:** Edit `pve-ais/pve-node<N>.toml` before running the generation script. Re-run the script after any change to rebuild the ISOs — changes to `ais-first-on-boot.sh` also require a regeneration since the script is baked into the ISO at generation time.
 
@@ -230,6 +238,24 @@ Manual shared-storage configuration has moved to the manual installer supplement
 
 ## 🤖 Phase 2.5: Terraform Provider Credentials
 
+Configure `pve_nodes` in `infrastructure/main.tf` as an ordered list of name/IP pairs:
+
+```hcl
+pve_nodes = [
+  { name = "pve-node-1", ip = "192.168.100.100" }, # bootstrap
+  { name = "pve-node-2", ip = "192.168.100.101" },
+  { name = "pve-node-3", ip = "192.168.100.102" },
+]
+```
+
+Define one to three nodes, with a unique name and IP for each. The first entry
+is the bootstrap node. Verify each IP belongs to its named node before applying;
+Terraform cannot infer that association from the values. If upgrading an
+existing configuration, replace the separate `pve_nodes` and `pve_ips` inputs
+with these pairs in the same order. The `pve_nodes` and `pve_ips` Terraform
+outputs remain separate lists for downstream consumers. Review `terraform plan`
+before applying to an existing lab.
+
 The Terraform provider used here is [`bpg/proxmox`](https://registry.terraform.io/providers/bpg/proxmox/latest/docs), which authenticates via **SSH as root** rather than an API token. No dedicated Proxmox user or API token creation is needed.
 
 The provider requires:
@@ -266,6 +292,39 @@ Please proceed to the [Talos & Kubernetes Deployment Guide](./Talos-K8s-setup.md
 ---
 
 ## 🧹 Phase 4 (Optional): pve Cluster Cleanup
+### Remove the Hyper-V lab VMs
+
+To delete the PVE VMs and their OS, Ceph OSD, and WAL/DB VHDX files, run the
+following from the repository root in PowerShell on the Hyper-V host. If
+needed, the script requests elevation in a new PowerShell window; approve the
+Windows prompt and review the confirmation in that window. Press Enter there
+when the script finishes to return to the original window. Errors are shown
+before this pause. This permanently deletes the VMs and all data on these disks.
+
+```powershell
+.\scripts\proxmox\infra\remove-pve-nodes.ps1 -WhatIf
+.\scripts\proxmox\infra\remove-pve-nodes.ps1
+```
+
+The script asks for confirmation and defaults to `pve-node-1` through
+`pve-node-3`, `D:\VMs\proxmox`, and `E:\proxmox-ceph`, matching the VM
+creation script. If those settings were changed, provide matching `-NodeNames`,
+`-VmPath`, and `-CephPath` arguments. After confirmation, it removes target VM
+checkpoints and lets Hyper-V merge their disks before deleting each VM. Merging
+may take time and requires free disk space. The script stops if disks are
+unexpected or shared with another VM. It waits up to 30 minutes per VM for
+checkpoint disks to merge; adjust this with `-MergeTimeoutSeconds` if needed.
+If the wait times out, check Hyper-V and retry. Missing
+VMs are skipped, but matching leftover VHDX files are still removed. ISOs,
+Hyper-V networking, and Terraform state are not deleted.
+
+Deleting the VMs does not reset Terraform state. Back up and deliberately
+reconcile the infrastructure and downstream Terraform states before a fresh
+apply; otherwise Terraform may still believe the old resources exist. Avoid
+destroy provisioners that require SSH to nodes that have already been deleted.
+
+### Remove a PVE cluster configuration
+
 If you need to reset or troubleshoot a broken pve cluster, these commands will force-remove the cluster configuration from a node, allowing it to be re-initialized.
 
 **Run these commands on the node you want to remove from the cluster:**

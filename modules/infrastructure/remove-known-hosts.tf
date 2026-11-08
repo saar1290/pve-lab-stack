@@ -10,6 +10,7 @@ resource "terraform_data" "delete_known_hosts" {
   }
 
   depends_on = [
-    terraform_data.join_cluster
+    terraform_data.join_node_2,
+    terraform_data.join_node_3
   ]
 }

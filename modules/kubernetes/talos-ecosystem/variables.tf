@@ -3,13 +3,8 @@ variable "cert_manager_version" {
   type        = string
 }
 
-variable "kube_vip_version" {
-  description = "kube-vip image version (DaemonSet for LB ARP)"
-  type        = string
-}
-
-variable "kube_vip_cloud_provider_version" {
-  description = "kube-vip cloud provider (cloud controller) image version"
+variable "metallb_version" {
+  description = "Metallb Helm chart version"
   type        = string
 }
 
@@ -61,10 +56,4 @@ variable "province" {
 variable "locality" {
   description = "Locality for the cluster"
   type        = string
-}
-
-variable "argocd_password" {
-  description = "Password for the Argo CD admin user"
-  type        = string
-  sensitive   = true
 }

@@ -2,12 +2,8 @@ output "cert_manager_version" {
   value = var.cert_manager_version
 }
 
-output "kube_vip_version" {
-  value = var.kube_vip_version
-}
-
-output "kube_vip_cloud_provider_version" {
-  value = var.kube_vip_cloud_provider_version
+output "metallb_version" {
+  value = var.metallb_version
 }
 
 output "nginx_gateway_fabric_version" {

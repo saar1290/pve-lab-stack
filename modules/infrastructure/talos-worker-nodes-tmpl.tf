@@ -2,7 +2,7 @@ resource "proxmox_virtual_environment_vm" "talos_worker_vm_template" {
   name        = "talos-worker-template"
   vm_id       = 111
   description = "Managed by Terraform"
-  node_name   = var.pve_nodes[0]
+  node_name   = local.pve_nodes[0]
   tags        = ["terraform", "talos-${var.talos_version}", "worker", "kubernetes"]
   template    = true
 
@@ -40,10 +40,6 @@ resource "proxmox_virtual_environment_vm" "talos_worker_vm_template" {
     datastore_id      = var.vm_datastore
     type              = "4m"
     pre_enrolled_keys = false
-  }
-
-  lifecycle {
-    ignore_changes = [ipv4_addresses, ipv6_addresses, network_interface_names]
   }
 
   depends_on = [

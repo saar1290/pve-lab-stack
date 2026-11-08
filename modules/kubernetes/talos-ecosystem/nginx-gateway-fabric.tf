@@ -47,10 +47,10 @@ spec:
       targetRevision: ${var.gateway_api_version}
     - repoURL: "https://github.com/nginx/nginx-gateway-fabric"
       path: "config/crd"
-      targetRevision: v${var.nginx_gateway_fabric_version}
+      targetRevision: "v${var.nginx_gateway_fabric_version}"
   destination:
     name: "${local.talos_cluster}"
-    namespace: "nginx-gateway-fabric"
+    namespace: nginx-gateway-fabric
   syncPolicy:
     automated:
       prune: true

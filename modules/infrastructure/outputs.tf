@@ -7,7 +7,7 @@ output "image_datastore" {
 }
 
 output "pve_bootstrap_node" {
-  value = var.pve_nodes[0]
+  value = local.pve_nodes[0]
 }
 
 output "proxmox_host" {
@@ -19,11 +19,11 @@ output "proxmox_root_password" {
 }
 
 output "pve_nodes" {
-  value = var.pve_nodes
+  value = local.pve_nodes
 }
 
 output "pve_ips" {
-  value = var.pve_ips
+  value = local.pve_ips
 }
 
 output "default_gateway" {

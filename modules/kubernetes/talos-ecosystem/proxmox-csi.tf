@@ -51,7 +51,7 @@ resource "local_file" "proxmox_csi_lab_ca" {
 # kubectl_manifest (not kubernetes_manifest): the token is unknown at plan time and the
 # Application CRD may not exist yet, both of which kubernetes_manifest rejects.
 resource "kubectl_manifest" "proxmox_csi_argocd_application" {
-  provider = kubectl.argocd
+  provider         = kubectl.argocd
   sensitive_fields = ["spec.sources"]
   yaml_body        = <<-YAML
 apiVersion: argoproj.io/v1alpha1

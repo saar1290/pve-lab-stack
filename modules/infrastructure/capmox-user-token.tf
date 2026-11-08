@@ -4,8 +4,15 @@ resource "proxmox_virtual_environment_user" "capmox" {
   enabled = true
 
   depends_on = [
+    tls_self_signed_cert.ca_cert,
+    tls_locally_signed_cert.proxmox_cert,
+    tls_private_key.rsa-4096-proxmox,
+    local_file.proxmox_key_pem,
+    local_file.proxmox_cert_pem,
+    terraform_data.import_ca_to_windows_trusted_root,
     terraform_data.create_cluster,
-    proxmox_virtual_environment_certificate.bootstrap_node_proxmox_cert
+    terraform_data.join_node_2,
+    terraform_data.join_node_3
   ]
 }
 
@@ -47,7 +54,7 @@ resource "proxmox_acl" "capmox_sdn_user" {
 resource "proxmox_user_token" "capmox" {
   user_id    = proxmox_virtual_environment_user.capmox.user_id
   token_name = "capi"
-  comment    = "Token for CAPMOX / clusterctl"
+  comment    = "Token for CAPMOX user"
 
   # privileges_separation = false means the token inherits the user's full ACLs
   # (matches the `-privsep 0` flag from the pveum CLI example earlier)
@@ -61,6 +68,10 @@ resource "local_file" "clusterctl" {
 PROXMOX_URL: "https://${var.proxmox_host}:8006"
 PROXMOX_TOKEN: ${proxmox_user_token.capmox.id}
 PROXMOX_SECRET: ${trimprefix(trimprefix(proxmox_user_token.capmox.value, proxmox_user_token.capmox.id), "=")}
-PROXMOX_SOURCENODE: ${try(var.pve_nodes[1], var.pve_nodes[0])}
+PROXMOX_SOURCENODE: ${try(local.pve_nodes[1], local.pve_nodes[0])}
 EOF
+
+  depends_on = [
+    proxmox_user_token.capmox
+  ]
 }

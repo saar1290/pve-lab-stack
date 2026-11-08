@@ -67,13 +67,37 @@ variable "subnet" {
 }
 
 variable "pve_nodes" {
-  description = "List of Proxmox VE node names"
-  type        = list(string)
-}
+  description = "Ordered Proxmox VE nodes and their IP addresses; the first node bootstraps the cluster."
+  type = list(object({
+    name = string
+    ip   = string
+  }))
+  nullable = false
 
-variable "pve_ips" {
-  description = "List of Proxmox VE node IP addresses"
-  type        = list(string)
+  validation {
+    condition     = try(endswith(var.pve_nodes[0].name, "1"), false)
+    error_message = "The first PVE node must be named with a suffix '1' because it is the bootstrap node."
+  }
+
+  validation {
+    condition     = length(var.pve_nodes) >= 1 && length(var.pve_nodes) <= 3
+    error_message = "pve_nodes must contain between one and three nodes; the first node is the bootstrap node."
+  }
+
+  validation {
+    condition     = alltrue([for node in var.pve_nodes : try(trimspace(node.name) != "" && trimspace(node.ip) != "", false)])
+    error_message = "Each PVE node must have a non-empty name and IP address."
+  }
+
+  validation {
+    condition     = length(distinct([for node in var.pve_nodes : try(node.name, null)])) == length(var.pve_nodes)
+    error_message = "PVE node names must be unique."
+  }
+
+  validation {
+    condition     = length(distinct([for node in var.pve_nodes : try(node.ip, null)])) == length(var.pve_nodes)
+    error_message = "PVE node IP addresses must be unique."
+  }
 }
 
 variable "region" {

@@ -1,7 +1,7 @@
 resource "terraform_data" "create_cluster" {
   triggers_replace = {
     cluster_name      = var.region
-    bootstrap_node_ip = var.pve_ips[0]
+    bootstrap_node_ip = local.pve_ips[0]
     private_key       = local.proxmox_ssh_private_key
   }
 
@@ -45,8 +45,8 @@ resource "terraform_data" "bootstrap_cluster_destroy" {
   input = {
     cluster_name        = var.region
     private_key         = local.proxmox_ssh_private_key
-    bootstrap_node_name = var.pve_nodes[0]
-    bootstrap_node_ip   = var.pve_ips[0]
+    bootstrap_node_name = local.pve_nodes[0]
+    bootstrap_node_ip   = local.pve_ips[0]
   }
 
   connection {
@@ -88,13 +88,13 @@ resource "terraform_data" "bootstrap_cluster_destroy" {
   ]
 }
 
-resource "terraform_data" "join_cluster" {
-  count = length(local.join_nodes)
+resource "terraform_data" "join_node_2" {
+  count = length(local.pve_ips) >= 2 ? 1 : 0
 
   connection {
     type        = "ssh"
     user        = "root"
-    host        = local.join_nodes[count.index]
+    host        = local.pve_ips[1]
     private_key = local.proxmox_ssh_private_key
     agent       = false
   }
@@ -119,9 +119,8 @@ resource "terraform_data" "join_cluster" {
       "chmod 0600 .ssh/id_ed25519",
       "chmod +x /tmp/join_cluster.sh",
       "chmod +x /tmp/cleanup_cluster.sh",
-      "/tmp/join_cluster.sh \"${var.pve_ips[0]}\" \"${var.region}\" \"${var.proxmox_root_password}\" \"${length(var.pve_nodes)}\"",
-      "echo 'Waiting for 30 seconds to allow the node to join the cluster...'",
-      "sleep 30",
+      "/tmp/cleanup_cluster.sh",
+      "/tmp/join_cluster.sh \"${local.pve_ips[0]}\" \"${var.region}\" \"${var.proxmox_root_password}\""
     ]
   }
 
@@ -137,14 +136,63 @@ resource "terraform_data" "join_cluster" {
   ]
 }
 
+resource "terraform_data" "join_node_3" {
+  count = length(local.pve_ips) >= 3 ? 1 : 0
+
+  connection {
+    type        = "ssh"
+    user        = "root"
+    host        = local.pve_ips[2]
+    private_key = local.proxmox_ssh_private_key
+    agent       = false
+  }
+
+  provisioner "file" {
+    source      = pathexpand("${var.pve_ssh_private_key_path}")
+    destination = ".ssh/id_ed25519"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/../scripts/proxmox/cluster/join_cluster.sh"
+    destination = "/tmp/join_cluster.sh"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/../scripts/proxmox/cluster/cleanup_cluster.sh"
+    destination = "/tmp/cleanup_cluster.sh"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "chmod 0600 .ssh/id_ed25519",
+      "chmod +x /tmp/join_cluster.sh",
+      "chmod +x /tmp/cleanup_cluster.sh",
+      "/tmp/cleanup_cluster.sh",
+      "/tmp/join_cluster.sh \"${local.pve_ips[0]}\" \"${var.region}\" \"${var.proxmox_root_password}\""
+    ]
+  }
+
+  depends_on = [
+    tls_self_signed_cert.ca_cert,
+    tls_locally_signed_cert.proxmox_cert,
+    tls_private_key.rsa-4096-proxmox,
+    local_file.proxmox_key_pem,
+    local_file.proxmox_cert_pem,
+    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.create_cluster,
+    proxmox_virtual_environment_certificate.bootstrap_node_proxmox_cert,
+    terraform_data.join_node_2
+  ]
+}
+
 resource "terraform_data" "node_cluster_destroy" {
-  count = length(local.join_nodes)
+  count = length(local.pve_ips) - 1
 
   input = {
-    host                = local.join_nodes[count.index]
+    host                = local.pve_ips[count.index + 1]
     private_key         = local.proxmox_ssh_private_key
-    bootstrap_node_name = var.pve_nodes[0]
-    bootstrap_node_ip   = var.pve_ips[0]
+    bootstrap_node_name = local.pve_nodes[0]
+    bootstrap_node_ip   = local.pve_ips[0]
   }
 
   connection {
@@ -191,6 +239,7 @@ resource "terraform_data" "node_cluster_destroy" {
     local_file.proxmox_cert_pem,
     terraform_data.import_ca_to_windows_trusted_root,
     terraform_data.create_cluster,
-    terraform_data.join_cluster
+    terraform_data.join_node_2,
+    terraform_data.join_node_3
   ]
 }

@@ -8,7 +8,7 @@ provider "proxmox" {
     username    = "root"
     private_key = local.proxmox_ssh_private_key
     dynamic "node" {
-      for_each = zipmap(var.pve_nodes, var.pve_ips)
+      for_each = zipmap(local.pve_nodes, local.pve_ips)
       content {
         address = node.value
         port    = 22

@@ -59,12 +59,12 @@ metadata:
 spec:
   project: ecosystem
   sources:
-    - repoURL: 'https://charts.jetstack.io'
+    - repoURL: "https://charts.jetstack.io"
       chart: cert-manager
       targetRevision: ${var.cert_manager_version}
       helm:
         valueFiles:
-        - $values/kubernetes/gitops/ecosystem/cert-manager/values.yaml
+        - "$values/kubernetes/gitops/ecosystem/cert-manager/values.yaml"
     - repoURL: "https://github.com/${local.github_username}/pve-lab-stack"
       targetRevision: HEAD
       ref: values
@@ -73,7 +73,7 @@ spec:
       targetRevision: HEAD
   destination:
     name: "${local.talos_cluster}"
-    namespace: "cert-manager"
+    namespace: cert-manager
   syncPolicy:
     automated:
       prune: true
