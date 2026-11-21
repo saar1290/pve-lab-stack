@@ -5,7 +5,7 @@ module "infra" {
   subnet          = "192.168.100.0/24"
   default_gateway = "192.168.100.1"
   # DNS servers to use for resolving external names. These should be public DNS servers or the DNS servers provided by your ISP. The DNS server IPs should be reachable from the lab network.
-  nameservers = ["192.168.100.53", "10.0.0.138"]
+  nameservers = ["192.168.100.53", "8.8.8.8", "10.0.0.138"]
 
   # Proxmox
   proxmox_host          = "prox.lab.local"

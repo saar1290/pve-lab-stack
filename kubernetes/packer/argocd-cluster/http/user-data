@@ -21,7 +21,8 @@ autoinstall:
           - to: default
             via: ${gateway}
         nameservers:
-          addresses: ${dns}
+          addresses: 
+            - ${dns}
           search:
             - ${dns_search_domain}
   ssh:
@@ -64,7 +65,8 @@ autoinstall:
                   - to: default
                     via: ${gateway}
                 nameservers:
-                  addresses: ${dns}
+                  addresses: 
+                    - ${dns}
                   search:
                     - ${dns_search_domain}
       - path: /var/lib/cloud/scripts/per-instance/30-network-configure
@@ -117,9 +119,7 @@ autoinstall:
 
           # Configuring DNS
           rm -f /etc/resolv.conf
-          for ns in $(echo '${dns}' | tr -d '[]",'); do
-            echo "nameserver $ns" >> /etc/resolv.conf
-          done
+          echo "nameserver ${dns}" >> /etc/resolv.conf
           echo "search ${dns_search_domain}" >> /etc/resolv.conf
           chattr +i /etc/resolv.conf
 

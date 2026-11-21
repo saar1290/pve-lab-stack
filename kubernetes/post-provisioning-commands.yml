@@ -10,7 +10,7 @@ kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --fil
 kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\argocd-cluster.yaml --override
 
 # Set ArgoCD Password in Terraform variable for Windows environment
-$env:ARGOCD_AUTH_PASSWORD=""
+$env:ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)"
 
 # Set ArgoCD Password in Terraform variable for Linux environment
-export ARGOCD_AUTH_PASSWORD=""
+export ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)"

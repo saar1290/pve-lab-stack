@@ -1,6 +1,6 @@
 # Management cluster configuration
-packer_host_ip           = "10.0.0.13"
-proxmox_node             = "pve-node1"
+packer_host_ip           = "192.168.100.1"
+proxmox_node             = "pve-node-1"
 proxmox_api_url          = "https://prox.lab.local:8006"
 vm_datastore             = "k8s-storage"
 image_datastore          = "shared-fs"
@@ -8,9 +8,9 @@ vm_id                    = 102
 cpu_cores                = 2
 memory_mb                = 4096 # 4GB for the bootstrap cluster VM
 disk_size                = "40G"
-ip_address               = "10.0.0.106"
-gateway                  = "10.0.0.138"
-dns                      = "[\"10.0.0.53\", \"8.8.8.8\", \"10.0.0.138\"]" # Must passed as string
+ip_address               = "192.168.100.106"
+gateway                  = "192.168.100.1"
+dns                      = "192.168.100.53"
 dns_search_domain        = "lab.local"
 ssh_public_key_file      = "~/.ssh/id_ed25519.pub"
 ssh_private_key_file     = "~/.ssh/id_ed25519"

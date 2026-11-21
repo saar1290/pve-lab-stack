@@ -137,6 +137,21 @@ variable "talos_version" {
 
 locals {
   tags = "packer;kind-${replace(var.kind_version, ".", "-")};management-cluster;kubernetes;capi;ubuntu-${replace(var.ubuntu_canonical_version, ".", "-")}"
+  installer_network_config = base64encode(jsonencode({
+    version = 2
+    ethernets = {
+      default = {
+        match     = { name = "e*" }
+        dhcp4     = false
+        addresses = ["${var.ip_address}/24"]
+        routes    = [{ to = "default", via = var.gateway }]
+        nameservers = {
+          search    = ["${var.dns_search_domain}"]
+          addresses = ["${var.dns}"]
+        }
+      }
+    }
+  }))
 }
 
 # Resource definition for the Proxmox ISO builder
@@ -234,8 +249,9 @@ source "proxmox-iso" "management-cluster" {
   http_port_max = 8336
 
   # PACKER Boot Commands
-  # Use this rock-solid UEFI GRUB editing sequence
-  boot_wait = "10s"
+  # Allow QEMU time to release each key before typing the next one.
+  boot_wait         = "10s"
+  boot_key_interval = "250ms"
   boot_command = [
     # Interrupt boot
     "<wait>",
@@ -244,7 +260,7 @@ source "proxmox-iso" "management-cluster" {
     "<down><down><down><end>",
     # Add autoinstall kernel parameters
     # ds=nocloud-net sets the datasource URL
-    " autoinstall ds=nocloud-net\\;s=http://{{ .HTTPIP }}:{{ .HTTPPort }}/<wait>",
+    " autoinstall network-config=${local.installer_network_config} ds=nocloud-net\\;s=http://{{ .HTTPIP }}:{{ .HTTPPort }}/<wait>",
     # Boot with the modified command
     "<f10>",
     # Wait for the installer to start and load the config

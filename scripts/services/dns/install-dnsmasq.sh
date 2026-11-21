@@ -10,9 +10,9 @@
 set -euo pipefail
 
 RECORDS_ARG="${1:-}"
-UPSTREAM_ARG="${2:-8.8.8.8,8.8.4.4}"
-DOMAIN="${3:-lab.local}"
-SUBNET="${4:-10.0.0.0/24}"
+UPSTREAM_ARG="${2:-}"
+DOMAIN="${3:-}"
+SUBNET="${4:-}"
 
 echo "==> Stopping systemd-resolved to free port 53..."
 systemctl stop systemd-resolved 2>/dev/null || true
@@ -54,7 +54,7 @@ conf-dir=/etc/dnsmasq.d,.conf
 
 # --- AUTHORITATIVE CONFIGURATION ---
 # Define this container itself as the authoritative server (using its own IP)
-auth-server=ns1.${DOMAIN},eth0
+auth-server=dns.${DOMAIN}
 # Authorize the zone for your local subnet range (adjust 10.0.0.0/24 if needed)
 auth-zone=${DOMAIN},${SUBNET}
 DNSMASQ_EOF

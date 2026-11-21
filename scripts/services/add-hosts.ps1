@@ -10,6 +10,10 @@ param (
     [Parameter(Mandatory=$true)]
     [string]$HarborIP,
     [Parameter(Mandatory=$true)]
+    [string]$DnsHostname,
+    [Parameter(Mandatory=$true)]
+    [string]$DnsIP,
+    [Parameter(Mandatory=$true)]
     [string]$ArgoCDHostname,
     [Parameter(Mandatory=$true)]
     [string]$ArgoCDGrpcHostname,
@@ -45,7 +49,7 @@ $PVEIPsList   = $PVEIPs   -split ','
 # --- Run as Administrator Check ---
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Warning "This script requires Administrator privileges. Attempting to elevate..."
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -ManagementHostname `"$ManagementHostname`" -ManagementIP `"$ManagementIP`" -ArgoCDIP `"$ArgoCDIP`" -TalosVIP `"$TalosVIP`" -TalosHostname `"$TalosHostname`" -Domain `"$Domain`""
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-File `"$PSCommandPath`" -PROXMoxHost `"$PROXMoxHost`" -PVENodes `"$PVENodes`" -PVEIPs `"$PVEIPs`" -HarborHostname `"$HarborHostname`" -HarborIP `"$HarborIP`" -DnsHostname `"$DnsHostname`" -DnsIP `"$DnsIP`" -ArgoCDHostname `"$ArgoCDHostname`" -ArgoCDGrpcHostname `"$ArgoCDGrpcHostname`" -ManagementHostname `"$ManagementHostname`" -ManagementIP `"$ManagementIP`" -ArgoCDIP `"$ArgoCDIP`" -TalosVIP `"$TalosVIP`" -TalosHostname `"$TalosHostname`" -Domain `"$Domain`""
     Write-Host "Script is running with elevated privileges. Please re-run the script if it does not automatically restart."
     exit
 }
@@ -95,6 +99,10 @@ for ($i = 0; $i -lt $PVENodesList.Count; $i++) {
 
 if ($HarborHostname -and $HarborIP) {
     Add-HostEntry $HarborIP $HarborHostname
+}
+
+if ($DnsHostname -and $DnsIP) {
+    Add-HostEntry $DnsIP $DnsHostname
 }
 
 if ($ArgoCDHostname -and $ArgoCDIP) {

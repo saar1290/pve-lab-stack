@@ -74,7 +74,7 @@ resource "proxmox_ceph_pool" "vm_datastore" {
   node_name = local.pve_nodes[0]
   name      = var.vm_datastore
 
-  force_destroy    = true
+  force_destroy = true
 
   application       = "rbd"
   size              = 3
@@ -88,7 +88,7 @@ resource "proxmox_ceph_pool" "vm_datastore" {
 }
 
 resource "proxmox_storage_rbd" "vm_datastore" {
-  count     = var.ceph_enabled ? 1 : 0
+  count   = var.ceph_enabled ? 1 : 0
   id      = var.vm_datastore
   pool    = proxmox_ceph_pool.vm_datastore[0].name
   content = ["images", "rootdir"]
