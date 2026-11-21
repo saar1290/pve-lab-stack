@@ -10,6 +10,6 @@ module "talos-ecosystem" {
   country                      = "IL"
   province                     = "Haifa"
   locality                     = "Israel"
-  ingress_ip                   = "10.0.0.200"            # NGF Load Balancer IP
-  lb_ip_range                  = "10.0.0.200-10.0.0.209" # MetalLB IP range
+  ingress_ip                   = "192.168.100.200"            # NGF Load Balancer IP
+  lb_ip_range                  = "192.168.100.200-192.168.100.209" # MetalLB IP range
 }
