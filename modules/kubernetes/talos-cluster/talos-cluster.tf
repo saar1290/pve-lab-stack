@@ -2,7 +2,7 @@ resource "local_file" "cluster_bundle" {
   content = templatefile("${path.module}/cluster-bundle.yaml.tpl", {
     cluster_name       = var.cluster_name
     gateway            = local.gateway
-    dns_servers        = local.dns_servers
+    dns_servers        = var.dns_servers
     pve_nodes          = local.pve_nodes
     pve_source_node    = local.pve_source_node
     api_server_address = var.api_server_address

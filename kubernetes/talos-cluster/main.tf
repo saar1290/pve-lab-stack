@@ -7,6 +7,7 @@ module "talos_cluster" {
   api_server_address = "192.168.100.240"
   vip_range          = "192.168.100.210-192.168.100.230"
   vip_prefix         = "24"
+  dns_servers        = ["192.168.100.53"]
   harbor_password    = ""
   cp_vmtmpl_id       = 110
   cp_replicas        = 3

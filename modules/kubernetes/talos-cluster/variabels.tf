@@ -88,3 +88,8 @@ variable "harbor_password" {
   description = "The password for the Harbor registry"
   sensitive   = true
 }
+
+variable "dns_servers" {
+  type        = list(string)
+  description = "The list of DNS servers for the Kubernetes cluster"
+}

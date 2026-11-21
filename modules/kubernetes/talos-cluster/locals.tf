@@ -1,6 +1,5 @@
 locals {
   gateway         = lookup(data.terraform_remote_state.infra.outputs, "default_gateway", "")
-  dns_servers     = lookup(data.terraform_remote_state.infra.outputs, "nameservers", [])
   pve_nodes       = lookup(data.terraform_remote_state.infra.outputs, "pve_nodes", [])
   pve_source_node = lookup(data.terraform_remote_state.infra.outputs, "pve_bootstrap_node", "")
   harbor_hostname = lookup(data.terraform_remote_state.infra.outputs, "harbor_hostname", "")
