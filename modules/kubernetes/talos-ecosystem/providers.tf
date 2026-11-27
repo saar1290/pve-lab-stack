@@ -1,12 +1,18 @@
 provider "kubernetes" {
   alias          = "talos"
-  config_context = local.talos_cluster
+  config_context = local.cluster_name
   config_path    = pathexpand("~/.kube/config.yaml")
 }
 
 provider "kubernetes" {
   alias          = "argocd"
-  config_context = "argocd-cluster"
+  config_context = "kind-argocd"
+  config_path    = pathexpand("~/.kube/config.yaml")
+}
+
+provider "kubectl" {
+  alias          = "argocd"
+  config_context = "kind-argocd"
   config_path    = pathexpand("~/.kube/config.yaml")
 }
 
@@ -14,12 +20,6 @@ provider "argocd" {
   server_addr = "${local.argocd_grpc_hostname}:443"
   username    = "admin"
   password    = ""
-}
-
-provider "kubectl" {
-  alias          = "argocd"
-  config_context = "argocd-cluster"
-  config_path    = pathexpand("~/.kube/config.yaml")
 }
 
 provider "proxmox" {

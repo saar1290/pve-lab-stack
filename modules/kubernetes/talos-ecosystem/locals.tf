@@ -1,6 +1,5 @@
 locals {
   ssl_certs_dir           = "${path.root}/../../ssl"
-  talos_cluster           = "${local.cluster_name}-admin@${local.cluster_name}"
   github_username         = lookup(data.terraform_remote_state.talos_cluster.outputs, "github_username", "")
   cluster_name            = lookup(data.terraform_remote_state.talos_cluster.outputs, "cluster_name", "")
   endpoint                = lookup(data.terraform_remote_state.talos_cluster.outputs, "endpoint", "")

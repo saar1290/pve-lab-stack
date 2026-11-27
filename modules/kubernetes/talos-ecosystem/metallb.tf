@@ -38,7 +38,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/metallb"
       targetRevision: HEAD
   destination:
-    name: "${local.talos_cluster}"
+    name: "${local.cluster_name}"
     namespace: metallb-system
   syncPolicy:
     managedNamespaceMetadata:

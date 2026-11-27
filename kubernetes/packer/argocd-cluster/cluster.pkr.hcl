@@ -259,7 +259,7 @@ source "proxmox-iso" "argocd-cluster" {
       gateway_api_manifest             = base64encode(file("${path.root}/../../argocd-cluster/ecosystem/gateway-api/gateway.yaml"))
       argocd_values_yaml               = base64encode(file("${path.root}/../../argocd-cluster/argocd/values.yaml"))
       nginx_gateway_fabric_values_yaml = base64encode(file("${path.root}/../../argocd-cluster/ecosystem/nginx-gateway-fabric/values.yaml"))
-      management_cluster_kubeconfig    = base64encode(file(pathexpand("~/.kube/management-cluster.yaml")))
+      management_cluster_kubeconfig    = filebase64((pathexpand("~/.kube/management-cluster.yaml")))
       gateway_api_version              = var.gateway_api_version
       kind_version                     = var.kind_version
       helm_version                     = var.helm_version

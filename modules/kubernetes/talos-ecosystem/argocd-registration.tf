@@ -68,7 +68,7 @@ data "kubernetes_secret_v1" "argocd_manager" {
 
 resource "argocd_cluster" "talos" {
   server = format("https://%s:6443", local.endpoint)
-  name   = local.talos_cluster
+  name   = local.cluster_name
 
   config {
     bearer_token = data.kubernetes_secret_v1.argocd_manager.data["token"]

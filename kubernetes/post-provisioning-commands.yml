@@ -1,29 +1,35 @@
-# 1. Copy the Management cluster kubeconfig from the remote host to the local machine
-ssh ubuntu@management.lab.local 'kind get kubeconfig --name management' > ~\.kube\config.yaml 
+# 1. Create the config.yaml as empty if it doesn't exist
+New-Item -ItemType File -Path ~\.kube\config.yaml -Force
+
+# 2. Copy the Management cluster kubeconfig from the remote host to the local machine
+ssh ubuntu@management.lab.local 'kind get kubeconfig --name management' > ~\.kube\kind-management.yaml
+
+# 3. Merge the Management cluster kubeconfig into the main kubeconfig
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\kind-management.yaml --override
   
-# 2. Copy the ArgoCD cluster kubeconfig from the remote host to the local machine
-ssh ubuntu@argocd.lab.local 'kind get kubeconfig --name argocd' > ~\.kube\argocd-cluster.yaml
+# 4. Copy the ArgoCD cluster kubeconfig from the remote host to the local machine
+ssh ubuntu@argocd.lab.local 'kind get kubeconfig --name argocd' > ~\.kube\kind-argocd.yaml
 
-# 3. Merge the ArgoCD cluster kubeconfig into the main kubeconfig
-kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\argocd-cluster.yaml --override
+# 5. Merge the ArgoCD cluster kubeconfig into the main kubeconfig
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\kind-argocd.yaml --override
 
-# 3a. Get Argocd initial admin password
-kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" --context argocd-cluster | base64 -d
+# 6. Get Argocd initial admin password
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" --context kind-argocd | base64 -d
 
 #-----------------------------------------------
 # Proceed further after deploying Talos cluster
 #-----------------------------------------------
-# 4. Copy the talos kubeconfig to the bootstrap host after the cluster is created
-ssh ubuntu@management.lab.local 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab' > ~/.kube/talos-cluster.yaml
+# 7. Copy the talos kubeconfig to the bootstrap host after the cluster is created
+ssh ubuntu@management.lab.local 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab' > ~/.kube/talos-lab.yaml
 
-# 5. Merge the talos kubeconfig into the main kubeconfig
-kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\talos-cluster.yaml --override
+# 8. Merge the talos kubeconfig into the main kubeconfig
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\talos-lab.yaml --override
   
-# 6. Copy the talosconfig from the remote host to the local machine
+# 9. Copy the talosconfig from the remote host to the local machine
 ssh ubuntu@management.lab.local kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o json | jq -r '.data.talosconfig' | base64 -d > ~\.talos\config
 
 # Set ArgoCD Password in Terraform variable for Windows environment
-$env:ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)"
+$env:ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret --context kind-argocd -o jsonpath="{.data.password}" | base64 -d)"
 
 # Set ArgoCD Password in Terraform variable for Linux environment
-export ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)"
+export ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret --context kind-argocd -o jsonpath="{.data.password}" | base64 -d)"

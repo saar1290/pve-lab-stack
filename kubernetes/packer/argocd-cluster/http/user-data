@@ -255,11 +255,15 @@ autoinstall:
           helm repo update
           helm install argocd argo/argo-cd --namespace argocd -f /home/ubuntu/kind/argocd/argocd-values.yaml --timeout 10m --wait --version "${argocd_helm_version}"
           
+          # Wait for Argo CD server to be ready
+          kubectl wait --for=condition=Available deployment argocd-server -n argocd --timeout=10m --context kind-argocd
+          
           # Login to argocd using GRPCRoute
-          argocd login argocd-grpc.${dns_search_domain} --username admin --password $(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)
+          argocd login argocd-grpc."${dns_search_domain}" --username admin --password $(kubectl -n argocd get secret argocd-initial-admin-secret --context kind-argocd -o jsonpath="{.data.password}" | base64 -d)
           
           # Add repository credentials
           echo "Adding GitHub repository credentials to Argo CD"
+          mkdir -p /home/ubuntu/.github-app
           echo "${github_private_key}" | base64 -d > /home/ubuntu/.github-app/private-key.pem
           argocd repo add https://github.com/${github_user}/pve-lab-stack \
             --github-app-id ${github_app_id} \

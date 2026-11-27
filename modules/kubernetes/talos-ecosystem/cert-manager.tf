@@ -72,7 +72,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/cert-manager"
       targetRevision: HEAD
   destination:
-    name: "${local.talos_cluster}"
+    name: "${local.cluster_name}"
     namespace: cert-manager
   syncPolicy:
     automated:

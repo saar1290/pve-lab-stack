@@ -82,7 +82,7 @@ spec:
       path: "kubernetes/gitops/ecosystem/proxmox-csi"
       targetRevision: HEAD
   destination:
-    name: "${local.talos_cluster}"
+    name: "${local.cluster_name}"
     namespace: "proxmox-csi"
   syncPolicy:
     managedNamespaceMetadata:

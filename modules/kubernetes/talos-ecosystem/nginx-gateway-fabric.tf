@@ -49,7 +49,7 @@ spec:
       path: "config/crd"
       targetRevision: "v${var.nginx_gateway_fabric_version}"
   destination:
-    name: "${local.talos_cluster}"
+    name: "${local.cluster_name}"
     namespace: nginx-gateway-fabric
   syncPolicy:
     automated:
