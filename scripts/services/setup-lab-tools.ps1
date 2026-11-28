@@ -61,16 +61,51 @@ if (Get-Command base64 -ErrorAction SilentlyContinue) {
 }
 Write-Ok "base64 ready."
 
-# -- vault CLI ---------------------------------------------------------------
-Write-Step "Checking vault CLI..."
-if (Get-Command vault -ErrorAction SilentlyContinue) {
-    Write-Doing "vault found - upgrading to the latest version..."
-    choco upgrade vault -y --force
+# -- sops: install or upgrade ------------------------------------------------
+Write-Step "Checking sops..."
+if (Get-Command sops -ErrorAction SilentlyContinue) {
+    Write-Doing "sops found - upgrading to the latest version..."
+    choco upgrade sops -y --force
 } else {
-    Write-Doing "vault not found - installing..."
-    choco install vault -y --force
+    Write-Doing "sops not found - installing..."
+    choco install sops -y --force
 }
-Write-Ok "vault ready."
+Write-Ok "sops ready."
+
+# -- age (encryption backend for sops): install or upgrade -------------------
+# Chocolatey package id is "age.portable"; it provides age.exe and age-keygen.exe.
+Write-Step "Checking age..."
+if (Get-Command age -ErrorAction SilentlyContinue) {
+    Write-Doing "age found - upgrading to the latest version..."
+    choco upgrade age.portable -y --force
+} else {
+    Write-Doing "age not found - installing..."
+    choco install age.portable -y --force
+}
+Write-Ok "age ready."
+
+# -- age key for sops (idempotent; never overwrites an existing key) ---------
+# sops looks for age keys at %AppData%\sops\age\keys.txt by default on Windows.
+# This private key decrypts every secret in the repo: back it up, never commit it.
+Write-Step "Checking sops age key..."
+$ageKeyDir  = Join-Path $env:APPDATA "sops\age"
+$ageKeyFile = Join-Path $ageKeyDir "keys.txt"
+if (!(Test-Path $ageKeyFile)) {
+    Write-Doing "No age key found - generating one..."
+    New-Item -ItemType Directory -Path $ageKeyDir -Force | Out-Null
+    # choco shims may not be on PATH in this session yet; refresh before calling.
+    $env:PATH = [System.Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' +
+                [System.Environment]::GetEnvironmentVariable('PATH', 'User')
+    age-keygen -o $ageKeyFile
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn "age-keygen failed (exit $LASTEXITCODE)."
+        exit 1
+    }
+    Write-Ok "age key created at $ageKeyFile - BACK IT UP."
+} else {
+    Write-Ok "age key already exists at $ageKeyFile (left untouched)."
+}
+$agePublicKey = (Select-String -Path $ageKeyFile -Pattern '^# public key: (age1\S+)').Matches[0].Groups[1].Value
 
 # -- terraform: install or upgrade --------------------------------------------
 Write-Step "Checking terraform..."
@@ -294,7 +329,8 @@ Write-Host ""
 Write-Host "  Tools installed:" -ForegroundColor DarkGray
 Write-Host "    jq         : $(& jq --version 2>&1)" -ForegroundColor DarkGray
 Write-Host "    base64     : ready" -ForegroundColor DarkGray
-Write-Host "    vault      : $(& vault --version 2>&1)" -ForegroundColor DarkGray
+Write-Host "    sops       : $(& sops --version 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
+Write-Host "    age        : $(& age --version 2>&1)" -ForegroundColor DarkGray
 Write-Host "    terraform  : $(& terraform --version 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
 Write-Host "    kubectl    : $(& kubectl version --client 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
 Write-Host "    kubens     : ready" -ForegroundColor DarkGray
@@ -312,6 +348,8 @@ Write-Host "kx" -ForegroundColor Cyan -NoNewline
 Write-Host "=kubectx" -ForegroundColor Gray
 Write-Host "  KUBECONFIG : $kubeconfigPath" -ForegroundColor DarkGray
 Write-Host "  TALOSCONFIG: $talosconfigPath" -ForegroundColor DarkGray
+Write-Host "  SOPS key   : $ageKeyFile (back it up, never commit)" -ForegroundColor DarkGray
+Write-Host "  age pubkey : $agePublicKey  (use in .sops.yaml)" -ForegroundColor DarkGray
 Write-Host "  Completion: k <TAB> works just like kubectl <TAB>" -ForegroundColor DarkGray
 Write-Host "  Colors   : k/kubectl output is colorized via kubecolor" -ForegroundColor DarkGray
 Write-Host "========================================" -ForegroundColor DarkGray

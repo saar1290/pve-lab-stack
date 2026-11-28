@@ -3,6 +3,8 @@
 .terraform*
 terraform.tfstate
 terraform.tfstate.backup
+*.tfstate.*
+*.tfplan
 
 # Ignore SSL certificates and keys
 ssl/*
@@ -22,6 +24,10 @@ SHA256SUMS
 packer_cache/
 download_cache/
 kubeconfig/
+kubernetes/packer/credentials.pkr.hcl
 
 # Ignore clusterctl YAML configuration
 kubernetes/management-cluster/capmox/clusterctl.yaml
+
+# Ignore sops plaintext files
+*.dec.yaml

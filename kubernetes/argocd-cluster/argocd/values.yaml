@@ -28,6 +28,24 @@ configs:
     statusbadge.enabled: true
   rbac:
     create: true
+  cmp:
+    create: true
+    plugins:
+      avp:
+        name: argocd-vault-plugin
+        allowConcurrency: true
+        discover:
+          find:
+            command:
+              - sh
+              - "-c"
+              - "find . -name '*.yaml' | xargs -I {} grep \"<path\\|avp\\.kubernetes\\.io\" {} | grep ."
+        generate:
+          command:
+            - argocd-vault-plugin
+            - generate
+            - "."
+        lockRepo: false
 
 controller:
   replicas: 1
@@ -37,6 +55,68 @@ applicationSet:
 
 repoServer:
   replicas: 1
+  serviceAccount:
+    automountServiceAccountToken: true
+  volumes:
+    - configMap:
+        name: argocd-cmp-cm
+      name: argocd-cmp-cm
+    - name: custom-tools
+      emptyDir: {}
+    # age private key for SOPS decryption. Create it out of band (never in Git):
+    #   kubectl create secret generic sops-age-key -n argocd --from-file=keys.txt=<path-to-age-key>
+    # optional: true lets the chart install before the key exists; restart the
+    # repo-server after creating the secret.
+    - name: sops-age-key
+      secret:
+        secretName: sops-age-key
+        optional: true
+  initContainers:
+    - name: download-tools
+      image: registry.access.redhat.com/ubi8
+      env:
+        - name: AVP_VERSION
+          value: 1.16.1
+      command: [sh, -c]
+      args:
+        - >-
+          curl -L https://github.com/argoproj-labs/argocd-vault-plugin/releases/download/v$(AVP_VERSION)/argocd-vault-plugin_$(AVP_VERSION)_linux_amd64 -o argocd-vault-plugin &&
+          chmod +x argocd-vault-plugin &&
+          mv argocd-vault-plugin /custom-tools/
+      volumeMounts:
+        - mountPath: /custom-tools
+          name: custom-tools
+  extraContainers:
+    - name: avp
+      command: [/var/run/argocd/argocd-cmp-server]
+      image: registry.access.redhat.com/ubi8
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+      env:
+        # AVP decrypts with its built-in SOPS library; no sops binary is needed here.
+        - name: AVP_TYPE
+          value: sops
+        - name: SOPS_AGE_KEY_FILE
+          value: /sops/age/keys.txt
+      volumeMounts:
+        - mountPath: /var/run/argocd
+          name: var-files
+        - mountPath: /home/argocd/cmp-server/plugins
+          name: plugins
+        - mountPath: /tmp
+          name: tmp
+        # Register plugins into sidecar
+        - mountPath: /home/argocd/cmp-server/config/plugin.yaml
+          subPath: avp.yaml
+          name: argocd-cmp-cm
+        # Important: Mount tools into $PATH
+        - name: custom-tools
+          subPath: argocd-vault-plugin
+          mountPath: /usr/local/bin/argocd-vault-plugin
+        - name: sops-age-key
+          mountPath: /sops/age
+          readOnly: true
 
 server:
   httproute:

@@ -1,387 +1,224 @@
-# 🚀 Ultimate Proxmox VE & Talos Lab Guide
-### High-Performance Nested Cluster: Hyper-V ➔ Proxmox ➔ Kubernetes (Talos)
-**Optimized for:** Intel Ultra 9 285K | 96GB RAM | 5GbE Networking | Host CIDR: 10.0.0.0/24
+# 1. Proxmox and infrastructure setup
 
----
+Start at the [repository overview](../README.md). This guide uses Windows
+PowerShell on the Hyper-V host and the automated Proxmox installer. Commands
+assume the current directory is the `pve-lab-stack` repository root unless
+otherwise stated. An administrator session is needed for Hyper-V, the hosts
+file and the Windows certificate store.
 
-## 🏗️ Phase 1: Hyper-V Preparation
-Nested virtualization with Hyper-V requires specific settings to ensure Proxmox can run its own VMs with near-native performance. This guide uses PowerShell for a fast and repeatable setup.
+## 1. Choose a topology and check capacity
 
-### 1. Enable Hyper-V on Windows
-First, ensure the Hyper-V role is enabled on your Windows machine.
+Use the [single-node](minimal-single-node.md) or [HA](minimal-ha.md) tables
+as planning references. **They are not a guarantee that the current defaults
+implement either tier.**
 
-Open PowerShell as an **Administrator** and run the following command:
-```powershell
-Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All
-```
-You will be prompted to restart your computer to complete the installation.
+| Setting | Current code | Capacity reference |
+|---|---|---|
+| Hyper-V PVE nodes | 3, 16 vCPU and 16 GB RAM each; 250 GB OS, 200 GB OSD and 40 GB WAL/DB disks | HA: 3 nodes, at least 24 GB RAM and 300 GB OSD each |
+| Talos | 3 control planes and 3 workers, each 4 vCPU, 4096 MiB RAM and 50 GB disk | See the selected tier's guest table |
+| DNS | dnsmasq LXC, 1 core, 256 MiB and 10 GB disk | Reference tables say BIND |
+| Harbor | 4 cores, 6144 MiB and 100 GB disk | See the selected tier's guest table |
 
-### 2. Create an External Virtual Switch
-For the Proxmox nodes to be accessible on your local network, you need to create a virtual switch connected to your physical network adapter.
+Current Ceph code fixes the pool at size 3 / min_size 2 and initializes Ceph
+with those values. Although `pve_nodes` accepts one node, **the single-node
+Ceph tier is not implemented by those defaults**. Do not select one node and
+expect the single-node reference to work without a tested configuration
+change. Three Proxmox nodes and three Talos control planes do not alone prove
+HA: capacity, placement and failure recovery must also be tested.
 
-1.  **Find your network adapter name:** Run `Get-NetAdapter` to list your network adapters. Identify the one connected to your main network (e.g., "Ethernet", "Wi-Fi").
-2.  **Create the switch:** Replace `"YOUR_ADAPTER_NAME"` with the name you found.
+Before creating VMs, review the actual disk and memory requirements, physical
+capacity and host paths in
+[`create-pve-nodes.ps1`](../scripts/proxmox/infra/create-pve-nodes.ps1).
+Changes to that script do not automatically resize existing VHDX files.
 
-```powershell
-New-VMSwitch -Name "ExternalSwitch" -NetAdapterName "YOUR_ADAPTER_NAME" -AllowManagementOS $true
-```
+For Ceph BlueStore, the separate WAL (write-ahead log) and DB devices carry
+latency-sensitive journal and metadata I/O. In this lab the WAL/DB VHDX is
+placed on faster NVMe-backed storage and the OSD data VHDX on SSD-backed
+storage. This is a hardware example, not a requirement to use the same
+devices: choose storage suited to your workload, and preferably use a faster,
+low-latency device for WAL/DB than for OSD data. In
+`create-pve-nodes.ps1`, `$vmPath` holds the WAL/DB VHDX and `$vmCephPath`
+holds the OSD VHDX; verify their **physical backing devices**, not just the
+drive letters. Capacity, endurance and performance depend on the host disks
+and virtualization layer.
 
-### 3. VM Hardware Specifications
+> **Disk safety:** first boot assumes `/dev/sda` is the installer disk,
+> `/dev/sdb` is the Ceph data disk and `/dev/sdc` is the dedicated WAL/DB
+> disk. It can wipe `/dev/sdc`; Ceph setup can zap `/dev/sdb`. Use only
+> disposable lab disks and verify the device mapping before allowing these
+> scripts to run. The VM creation script starts the VMs immediately, so check
+> the VM disk configuration and installer assumptions before running it;
+> do not point it at VMs or disks containing data. The first-boot script
+> requests 4 GiB + 40 GiB on a default
+> 40 GB disk; this cannot fit. Infrastructure also requests 4 GiB + 36 GiB,
+> leaving no room for partition alignment. Increase the WAL/DB disk or
+> adjust **both** partitioning paths to leave room for GPT/alignment before
+> building the ISOs. Inspect the resulting partitions before applying Ceph.
 
-> **Note:** The VMs are created by running `scripts/create-pve-nodes.ps1` in Phase 2, after you choose your installation method. The script attaches the correct ISO automatically depending on whether you chose AIS or the manual installer.
-The script creates VMs with the following recommended settings:
+## 2. Prepare Windows, networking and tools
 
-| Component | Setting | Reason |
-| :--- | :--- | :--- |
-| **Generation** | 2 | Modern firmware (UEFI) and features. |
-| **Processors** | 16 Cores | Optimal for Ultra 9 P-core allocation. |
-| **Virtualization** | **ExposeVirtualizationExtensions** | **MANDATORY** for nested KVM in Proxmox. |
-| **Memory** | 16 GB | Sufficient for a capable home lab cluster. |
-| **Network** | ExternalSwitch | Direct access to your 10.0.0.0/24 network. |
-| **Disk** | 250 GB | High-performance dynamic VHDX. |
-| **Secure Boot** | Off | Required for Proxmox installer. |
+1. Enable Hyper-V, reboot if required, and ensure hardware virtualization is
+   available. The VM creation script enables nested virtualization and MAC
+   spoofing.
+2. From an elevated PowerShell at the repository root, optionally run the
+   existing tool installer after reviewing it:
 
----
+   ```powershell
+   .\scripts\services\setup-lab-tools.ps1
+   ```
 
-## � Phase 1.5: Generate SSH Key (Prerequisite for AIS)
+   It installs or updates workstation software and changes the PowerShell
+   profile and user environment. Open a new terminal afterward. Verify
+   `terraform`, `packer`, `ssh`, `kubectl`, `talosctl` and
+   `kubeconfig-merge.exe` are available. The services installer includes
+   kubeconfig-merge but does not install Packer; install Packer separately
+   using your approved method if needed.
+3. Review the network settings and existing Hyper-V/Windows networking before
+   running the VM script. It creates the **internal** `Proxmox-Lab` switch,
+   host address `192.168.100.1/24`, NAT, port proxies and a firewall rule.
+   An incompatible existing NetNat prevents the script from creating the
+   lab NAT. It does not create an external switch.
+4. Reserve non-conflicting addresses. Defaults include:
 
-Before generating the AIS ISOs, you need an SSH public key. The AIS answer files (`pve-ais/pve-node<N>.toml`) embed the public key under `root-ssh-keys` so that passwordless root access works from first boot — no manual key-copy step required after install.
+   | Purpose | Default |
+   |---|---|
+   | PVE nodes 1-3 | `192.168.100.100`-`102` |
+   | dnsmasq / Harbor | `192.168.100.53` / `192.168.100.104` |
+   | Management / Argo CD VMs | `192.168.100.106` / `192.168.100.107` |
+   | Talos API VIP | `192.168.100.240` |
+   | Talos node allocation / service pool | `192.168.100.210-230` / `192.168.100.200-209` |
 
-**If you already have a key at `~/.ssh/id_ed25519.pub` (or `id_rsa.pub`), skip to the next step.**
+   Keep answer files, VM script, infrastructure, Packer variables and Talos
+   inputs consistent if changing the network. The VM script's Harbor port
+   forward targets `192.168.100.50`, **not** the infrastructure default
+   `.104`; correct it if LAN access through that forward is required.
 
-### Windows (PowerShell)
+## 3. Prepare the automated installer
 
-```powershell copy
-ssh-keygen -t ed25519 -C "your@email.com"
-# Accept the default path. Optionally add a passphrase.
+1. Generate an SSH key if needed:
 
-# Print the public key — you'll paste this into the .toml files
-Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub"
-```
+   ```powershell
+   ssh-keygen -t ed25519
+   ```
 
-### macOS & Linux
+   The defaults use `~\.ssh\id_ed25519` and its `.pub` file. Install the same
+   public key in each node's answer file. Keep the private key private.
+2. Prepare `pve-ais/pve-node-1.toml` through `pve-node-3.toml` from
+   [`pve-template.toml`](../pve-ais/pve-template.toml), if not already present.
+   Set each FQDN, unique IP/CIDR, gateway, DNS, root password, timezone and
+   SSH public key. The names and IPs must match the ordered `pve_nodes` in
+   [`infrastructure/main.tf`](../infrastructure/main.tf); node 1 is the
+   bootstrap node. These local answer files contain credentials.
+3. Review [`generate-ais-image.sh`](../scripts/proxmox/infra/generate-ais-image.sh)
+   and [`ais-first-on-boot.sh`](../scripts/proxmox/infra/ais-first-on-boot.sh).
+   The generator changes apt repositories and installs packages on the Linux
+   environment in which it runs. From the repository root in an appropriate
+   Debian-compatible WSL/Linux environment, run:
 
-```bash copy
-ssh-keygen -t ed25519 -C "your@email.com"
-# Accept the default path. Optionally add a passphrase.
+   ```bash
+   bash scripts/proxmox/infra/generate-ais-image.sh 9.1-1
+   ```
 
-# Print the public key
-cat ~/.ssh/id_ed25519.pub
-```
+   It downloads and checksum-checks the OEM ISO and creates one AIS ISO per
+   answer file in `pve-ais-image/`. Regenerate after changing an answer file
+   or first-boot script. Confirm the ISOs are visible to Windows. The VM
+   script chooses the lexicographically last matching per-node ISO, not
+   necessarily `$proxmoxVersion`; remove ambiguity before proceeding.
 
-### Update the answer files
+## 4. Create and check the Proxmox nodes
 
-Open each `pve-ais/pve-node<N>.toml` and replace (or add) the value under `root-ssh-keys` with your public key:
-
-```toml
-root-ssh-keys = [
-    "ssh-ed25519 AAAA... your@email.com"
-]
-```
-
-> The key is already present in the provided answer files with an example value. Replace it with your own before running `generate-ais-image.sh`.
-
----
-
-## �💿 Phase 2: Proxmox VE Installation
-
-There are two ways to install Proxmox VE on the nodes. **Option A (AIS)** is the recommended automated path — it uses a pre-generated answer-file ISO that installs without any user interaction. **Option B** covers the standard graphical installer if you prefer a manual setup.
-
----
-
-### Option A: Automated Install (AIS) — Recommended
-
-The Proxmox Auto Install Assistant (`proxmox-auto-install-assistant`) injects an answer file into the OEM ISO so the installer runs fully unattended. The per-node answer files live in `pve-ais/` and the generation script in `scripts/generate-ais-image.sh`.
-
-#### Step 1 — Generate the AIS ISOs (run once from WSL or Linux)
-
-```bash
-# From the pve-lab-stack/ directory
-bash scripts/generate-ais-image.sh 9.1-1
-```
-
-`generate-ais-image.sh` now requires the Proxmox version as a positional argument.
-
-Examples:
-
-```bash
-# Known-stable nested Hyper-V path
-bash scripts/generate-ais-image.sh 9.1-1
-
-# Newer release (use with Hyper-V generation guidance below)
-bash scripts/generate-ais-image.sh 9.2-1
-```
-
-The script will:
-1. Install `proxmox-auto-install-assistant` from the Proxmox apt repo (if not already present).
-2. Download the OEM ISO to `pve-ais-image/` (if not already present).
-3. Produce one ISO per node: `pve-ais-image/pve-node1_<version>.iso`, `pve-node2_…`, `pve-node3_…`.
-
-#### Step 2 — Create the Hyper-V VMs
-
-Now run the PowerShell script. It will create each VM and automatically attach the per-node AIS ISO from `pve-ais-image/`. If no AIS ISO is found for a node it falls back to the OEM ISO.
-
-Open PowerShell as an **Administrator** from the `pve-lab-stack/` directory:
-```powershell
-.\scripts\create-pve-nodes.ps1
-```
-
-Before running, verify these variables at the top of `scripts/create-pve-nodes.ps1`:
-- `$proxmoxVersion` must match the version used when generating AIS ISOs.
-- `$vmGeneration` controls Hyper-V generation:
-    - `2` for UEFI Gen2 (recommended for Proxmox 9.1 in this lab).
-    - `1` for compatibility when Proxmox 9.2 installer media is not detected on Gen2.
-- Paths and switch names: `$vmPath`, `$vmCephPath`, `$aisImageDir`, `$switchName`.
-
-#### Step 3 — Boot and wait
-
-Start each VM. The installer runs silently with the settings from the answer file:
-
-| Node | FQDN | IP |
-|:---|:---|:---|
-| pve-node1 | `pve-node1.lab.local` | `10.0.0.100` |
-| pve-node2 | `pve-node2.lab.local` | `10.0.0.101` |
-| pve-node3 | `pve-node3.lab.local` | `10.0.0.102` |
-
-The node will reboot automatically when done. Access the Web UI at `https://10.0.0.10<N>:8006`.
-
-#### Monitor the first-boot script
-
-After the nodes are reachable over SSH, run one command per PowerShell window
-on the Hyper-V host:
+From an elevated PowerShell at the repository root:
 
 ```powershell
-ssh root@192.168.100.100 "tail -n 100 -F /var/log/ais-first-boot.log"
-ssh root@192.168.100.101 "tail -n 100 -F /var/log/ais-first-boot.log"
-ssh root@192.168.100.102 "tail -n 100 -F /var/log/ais-first-boot.log"
+.\scripts\proxmox\infra\create-pve-nodes.ps1
 ```
 
-Use the addresses from your answer files if different. Press **Ctrl+C** to
-stop monitoring; reconnect after any reboot. If SSH or the log is not yet
-available, wait for installation and first boot to start, then retry.
+The script creates and starts the configured VMs. It falls back to an OEM ISO
+if a node's AIS ISO is missing; stop and correct this rather than following a
+graphical installer. The automated installer writes to the selected disk.
+After installation, ensure subsequent boots use the installed OS rather than
+restarting the unattended installer from the attached ISO.
 
-Before running IaC, check all three logs for errors and confirm the nodes are
-reachable after any kernel-update reboot. The `AIS first-boot partition script
-complete` message only marks the end of the partition section; it does **not**
-guarantee the script succeeded or that its later reboot has completed.
-
-> **Known issue:** The current first-boot script requests 4 GiB for WAL plus
-> 40 GiB for DB on the default 40 GiB WAL/DB disk. This cannot fit; check the
-> partitioning output and resolve it before enabling Ceph in IaC.
-
-> **Customising the answer files:** Edit `pve-ais/pve-node<N>.toml` before running the generation script. Re-run the script after any change to rebuild the ISOs — changes to `ais-first-on-boot.sh` also require a regeneration since the script is baked into the ISO at generation time.
-
----
-
-### Option B: Manual Graphical Install
-
-> See the **[Manual Install Supplement](./PVE-manual-install.md)** for full step-by-step instructions — VM creation, graphical installer wizard, SSH key setup, and repository configuration.
-
----
-
-
-## 📸 Phase 2.1: Local Hosts File
-
-> **Fully automated — no manual steps required.**
->
-> The Stage 1 Terraform infra apply runs `scripts/add-hosts.ps1` as a provisioner, which automatically adds all lab hostnames to your local `C:\Windows\System32\drivers\etc\hosts` file:
->
-> - `pve-node1.lab.local`, `pve-node1`
-> - `pve-node2.lab.local`, `pve-node2`
-> - `pve-node3.lab.local`, `pve-node3`
-> - `harbor.lab.local`
-> - `talos-node1`, `talos-node2`, `talos-node3`
-> - `talos-worker1`, `talos-worker2`, `talos-worker3`
-> - `argocd.lab.local`, `argocd-grpc.lab.local`
-> - `vault.lab.local`
->
-> The script is idempotent — re-running Terraform will skip entries that already exist.
-
----
-
-## 📸 Phase 2.2: Configure Host SSH Access
-
-> **AIS users:** Your SSH public key was embedded in the answer files during Phase 1.5 — root access works from first boot. Skip straight to [Verify Access](#verify-access) to confirm.
->
-> **Manual install users:** See [Manual Install Supplement → Step 3](./PVE-manual-install.md#step-3--configure-ssh-access) for key-copy steps.
-
-### Verify Access
-You should now be able to SSH into the Proxmox node from your host machine without a password.
-```bash copy
-ssh root@pve-node<#>
-```
-
----
-
-## ⚙️ Phase 2.3: System & Repository Configuration *(Manual install only)*
-
-> **AIS users:** The first-boot script already handles repository configuration automatically. Skip this phase.
->
-> **Manual install users:** See [Manual Install Supplement → Step 4](./PVE-manual-install.md#step-4--system--repository-configuration).
-
----
-
-## 🛠️ Phase 2.4: Cluster Formation & Optimization
-*   **Create Cluster:** Node 1 UI > `Datacenter` > `Cluster` > `Create Cluster` (Name: `PROX-LAB`).
-*   **Join Cluster:** Copy `Join Information` from Node 1. On Node 2 & 3 UI > `Join Cluster` > Paste the info and pve password.
-
----
-
-## 🗄️ Phase 3 (Optional): Proxmox Shared Storage (Ceph)
-
-Manual shared-storage configuration has moved to the manual installer supplement.
-
-- **Manual install users:** Follow [Manual Install Supplement → Step 7: Proxmox Shared Storage (Ceph)](./PVE-manual-install.md#step-7--proxmox-shared-storage-ceph).
-- **AIS / Terraform-driven users:** Skip this phase unless you want to inspect or manage Ceph manually from the Proxmox UI.
-
----
-
-## 🤖 Phase 2.5: Terraform Provider Credentials
-
-Configure `pve_nodes` in `infrastructure/main.tf` as an ordered list of name/IP pairs:
-
-```hcl
-pve_nodes = [
-  { name = "pve-node-1", ip = "192.168.100.100" }, # bootstrap
-  { name = "pve-node-2", ip = "192.168.100.101" },
-  { name = "pve-node-3", ip = "192.168.100.102" },
-]
-```
-
-Define one to three nodes, with a unique name and IP for each. The first entry
-is the bootstrap node. Verify each IP belongs to its named node before applying;
-Terraform cannot infer that association from the values. If upgrading an
-existing configuration, replace the separate `pve_nodes` and `pve_ips` inputs
-with these pairs in the same order. The `pve_nodes` and `pve_ips` Terraform
-outputs remain separate lists for downstream consumers. Review `terraform plan`
-before applying to an existing lab.
-
-The Terraform provider used here is [`bpg/proxmox`](https://registry.terraform.io/providers/bpg/proxmox/latest/docs), which authenticates via **SSH as root** rather than an API token. No dedicated Proxmox user or API token creation is needed.
-
-The provider requires:
-
-| Credential | Where it comes from |
-| :--- | :--- |
-| Proxmox root SSH private key | `~/.ssh/id_ed25519` (same key embedded in the AIS ISOs) |
-| `PROXMOX_VE_PASSWORD` env var | Root password for the Proxmox API endpoint |
-
-Export the password before running Terraform (or add it to your shell profile):
+After installation and any reboot, check SSH and the entire first-boot log on
+each node, using the addresses from your answer files:
 
 ```powershell
-[System.Environment]::SetEnvironmentVariable("PROXMOX_VE_PASSWORD", "your-root-password", "User")
-$env:PROXMOX_VE_PASSWORD = "your-root-password"
-[System.Environment]::SetEnvironmentVariable("TF_VAR_proxmox_root_password", "your-root-password", "User")
-$env:TF_VAR_proxmox_root_password = "your-root-password"
+ssh root@192.168.100.100 "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log"
+ssh root@192.168.100.101 "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log"
+ssh root@192.168.100.102 "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log"
 ```
 
-The first line makes it permanent for future terminals, and the second line makes it available immediately in the current terminal.
+Check for errors, correct disk identities and usable WAL/DB partitions. The
+partition-complete log line does not prove the script succeeded. If anything
+is wrong, stop and investigate before applying infrastructure; do not manually
+form the PVE cluster or create Ceph resources alongside Terraform.
 
-> The SSH key at `~/.ssh/id_ed25519` must be the same key that was embedded in the AIS answer files (or copied to the nodes during manual install). The Terraform provider uses it for SSH-based file uploads and `remote-exec` provisioners.
+## 5. Configure and apply infrastructure
 
-This is the final mandatory phase of this setup guide.
+1. Review [`infrastructure/main.tf`](../infrastructure/main.tf), including
+   the ordered node/IP pairs, network, storage, versions and credentials.
+   Supply the root password to the root variable
+   `proxmox_root_password` through `TF_VAR_proxmox_root_password` in the
+   Terraform process environment, using your approved secret-handling process.
+   Do not commit the password. The provider uses the root API password
+   **and** the SSH key.
+2. Before the first apply, ensure `prox.lab.local` (or your configured
+   `proxmox_host`) resolves to the bootstrap node on the workstation. The
+   provider needs this name before Terraform's hosts-file provisioner can
+   complete. Verify SSH to every node and connectivity to the Proxmox API.
+3. From an elevated PowerShell:
 
-The remaining phases in this document are optional operational references.
+   ```powershell
+   Set-Location .\infrastructure
+   terraform init
+   terraform validate
+   terraform plan
+   terraform apply
+   ```
 
----
+   Review the plan before approval. Terraform forms the cluster, configures
+   Ceph, creates DNS/Harbor and Talos templates, generates a CA and CAPMOX
+   token, and writes local CA and clusterctl files. Approve the Windows CA
+   import prompt and verify it completed; the import runs in a separate
+   elevated process. State and outputs contain secrets; protect them.
+4. **Post-provisioning checks:** from the Windows host, confirm the cluster,
+   Ceph and storage are healthy; use the actual node address if different.
 
-## Next Steps: Kubernetes Setup
-With the Proxmox VE cluster configured through Phase 2.5, the infrastructure is ready for a Kubernetes deployment.
+   ```powershell
+   ssh root@192.168.100.100 "pvecm status; ceph -s; ceph osd tree; pvesm status"
+   Test-NetConnection harbor.lab.local -Port 443
+   Test-NetConnection dns.lab.local -Port 53
+   ```
 
-Please proceed to the [Talos & Kubernetes Deployment Guide](./Talos-K8s-setup.md) for instructions on running the two-stage Terraform apply that provisions the Talos cluster, the full Kubernetes ecosystem, and all supporting services.
+   Port 53 here tests TCP only. Also check DNS resolution using the lab DNS
+   server, Harbor's HTTPS endpoint and the PVE UI. Verify `k8s-storage`,
+   `shared-fs`, Talos templates 110/111 and the generated CA and
+   `kubernetes/management-cluster/capmox/clusterctl.yaml` exist. Do not
+   proceed on unhealthy Ceph, DNS or Harbor.
 
----
+### Retrieve stored credentials
 
-## 🧹 Phase 4 (Optional): pve Cluster Cleanup
-### Remove the Hyper-V lab VMs
-
-To delete the PVE VMs and their OS, Ceph OSD, and WAL/DB VHDX files, run the
-following from the repository root in PowerShell on the Hyper-V host. If
-needed, the script requests elevation in a new PowerShell window; approve the
-Windows prompt and review the confirmation in that window. Press Enter there
-when the script finishes to return to the original window. Errors are shown
-before this pause. This permanently deletes the VMs and all data on these disks.
+After a successful apply has saved the outputs, run from `infrastructure/`:
 
 ```powershell
-.\scripts\proxmox\infra\remove-pve-nodes.ps1 -WhatIf
-.\scripts\proxmox\infra\remove-pve-nodes.ps1
+terraform output -raw proxmox_root_password; Write-Host ""
+terraform output -raw harbor_password; Write-Host ""
 ```
 
-The script asks for confirmation and defaults to `pve-node-1` through
-`pve-node-3`, `D:\VMs\proxmox`, and `E:\proxmox-ceph`, matching the VM
-creation script. If those settings were changed, provide matching `-NodeNames`,
-`-VmPath`, and `-CephPath` arguments. After confirmation, it removes target VM
-checkpoints and lets Hyper-V merge their disks before deleting each VM. Merging
-may take time and requires free disk space. The script stops if disks are
-unexpected or shared with another VM. It waits up to 30 minutes per VM for
-checkpoint disks to merge; adjust this with `-MergeTimeoutSeconds` if needed.
-If the wait times out, check Hyper-V and retry. Missing
-VMs are skipped, but matching leftover VHDX files are still removed. ISOs,
-Hyper-V networking, and Terraform state are not deleted.
+These commands explicitly reveal the sensitive values from state. Run them
+only in a private terminal; do not share the output or save it in logs.
+`terraform state show` displays resource attributes and redacts sensitive
+values; use `terraform output` for these root outputs.
 
-Deleting the VMs does not reset Terraform state. Back up and deliberately
-reconcile the infrastructure and downstream Terraform states before a fresh
-apply; otherwise Terraform may still believe the old resources exist. Avoid
-destroy provisioners that require SSH to nodes that have already been deleted.
+Continue with [management, Argo CD and Talos setup](Talos-K8s-setup.md).
 
-### Remove a PVE cluster configuration
+## Recovery and cleanup
 
-If you need to reset or troubleshoot a broken pve cluster, these commands will force-remove the cluster configuration from a node, allowing it to be re-initialized.
-
-**Run these commands on the node you want to remove from the cluster:**
-```bash copy
-systemctl stop pve-cluster corosync
-pmxcfs -l
-rm /etc/corosync/*
-rm /etc/pve/corosync.conf
-killall pmxcfs
-systemctl start pve-cluster
-```
-
----
-
-## 🩺 Phase 5 (Optional): Ceph Troubleshooting
-
-### Problem: `HEALTH_WARN` with "pgs inactive"
-After creating your first pool, it's common to see a health warning like `Reduced data availability: XXX pgs inactive`. This happens because the pool requires a minimum number of OSDs to be active (defined by `min_size`, default is 2), and there aren't enough OSDs available yet to meet this requirement.
-
-**Run these diagnostic commands on a Proxmox node shell:**
-
-```bash copy
-# 1. Check the overall Ceph status
-ceph status
-
-# 2. Verify that your OSDs are up and in the cluster
-# You should see one OSD for each of your nodes, and the status should be "up".
-ceph osd tree
-
-# 3. Check the replica size of your pool
-# The 'size' is the total number of replicas (e.g., 3).
-# The 'min_size' is the minimum required to allow I/O (e.g., 2).
-ceph osd pool get k8s-storage size
-ceph osd pool get k8s-storage min_size
-```
-
-### Solution: Adjust Pool Size for Your Cluster
-If you only have one or two OSDs running, you must tell the pool it's okay to run with fewer replicas.
-
-**⚠️ WARNING:** Reducing the replica count lowers data redundancy. This is acceptable for a temporary lab setup but not for production.
-
-```bash
-# --- If you have only ONE OSD running ---
-# This allows the cluster to become active with a single copy of the data.
-ceph osd pool set k8s-storage size 1
-ceph osd pool set k8s-storage min_size 1
-
-# --- If you have only TWO OSDs running ---
-# This allows the cluster to become active with two copies of the data.
-ceph osd pool set k8s-storage size 2
-ceph osd pool set k8s-storage min_size 1 # min_size must be less than size
-```
-
-After running the appropriate command, the Ceph status should transition from `HEALTH_WARN` to `HEALTH_OK` within a minute or two as the placement groups become active. Once you add more OSDs to the cluster, you should set the size back to 3.
-
-```bash
-# Set back to default after adding a third OSD
-ceph osd pool set k8s-storage size 3
-ceph osd pool set k8s-storage min_size 2
-```
+Take protected backups of state, CA material and important data first.
+Destroying infrastructure can destroy Ceph data and uses SSH provisioners;
+work backward through dependent stages while nodes are reachable, and inspect
+every plan. To remove the Hyper-V VMs separately, review
+[`remove-pve-nodes.ps1`](../scripts/proxmox/infra/remove-pve-nodes.ps1) and
+run `.\scripts\proxmox\infra\remove-pve-nodes.ps1 -WhatIf` first. Actual
+removal deletes the selected VMs and disks but does not reconcile Terraform
+state or remove networking. Never use it as an automatic state reset.

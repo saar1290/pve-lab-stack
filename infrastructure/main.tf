@@ -9,7 +9,7 @@ module "infra" {
 
   # Proxmox
   proxmox_host          = "prox.lab.local"
-  proxmox_root_password = "Pve2025!"
+  proxmox_root_password = var.proxmox_root_password
   pve_nodes = [
     { name = "pve-node-1", ip = "192.168.100.100" },
     { name = "pve-node-2", ip = "192.168.100.101" },

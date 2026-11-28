@@ -1,120 +1,40 @@
-﻿# 🖥️ pve-lab-stack
+# Proxmox and Talos lab
 
-A fully automated, production-grade home lab built on **Proxmox VE** with a **Talos Linux** Kubernetes cluster — provisioned end-to-end with Terraform.
+This lab runs Proxmox VE on nested Hyper-V VMs, with Ceph, dnsmasq and Harbor.
+Two Packer-built VMs run separate kind clusters: one for Cluster API/CAPMOX
+management and one for Argo CD. Argo CD deploys a Talos workload cluster and
+its ecosystem.
 
-> **Hardware target:** Intel Ultra 9 285K | 96 GB RAM | 5 GbE | Host CIDR: `10.0.0.0/24`
-> **Hypervisor:** Hyper-V → Proxmox VE 9.1.1 → Talos Kubernetes
+## Start here
 
----
+1. Choose a capacity reference: [single node](manuals/minimal-single-node.md)
+   or [HA](manuals/minimal-ha.md). These are sizing targets, not settings
+   automatically applied by the code. See the compatibility warnings in the
+   Proxmox guide before choosing a topology.
+2. Follow [Proxmox and infrastructure setup](manuals/PVE-setup.md).
+3. Follow [management, Argo CD and Talos setup](manuals/Talos-K8s-setup.md).
 
-## 🏗️ Architecture Overview
+The guides use the automated installer; the old graphical installation
+supplement is no longer part of the setup path. The current workflow has
+unresolved GitOps credential and configuration handoffs: observe the stop
+points in the guides before publishing manifests or applying later stages.
+A GitHub App with access to the GitOps repository is required before building
+the Argo CD VM; the Kubernetes guide explains how to prepare it.
 
-```
-Hyper-V (Windows host)
-  └── Proxmox VE cluster (3 nodes, Ceph shared storage)
-        ├── LXC: Harbor         — container registry + proxy caches
-        ├── LXC: HAProxy        — Talos control-plane load balancer
-        ├── LXC: dnsmasq        — internal DNS (lab.local)
-        ├── VM: talos-node1/2/3 — Kubernetes control plane (HA)
-        └── VM: talos-worker1/2/3 — Kubernetes workers
-              ├── cert-manager  — automated TLS (internal CA)
-              ├── kube-vip      — LoadBalancer IP pool
-              ├── NGINX Gateway Fabric — Gateway API ingress
-              ├── Proxmox CSI   — persistent volumes from Ceph
-              ├── ArgoCD        — GitOps CD
-              └── Vault         — secrets management (auto-init + unseal)
-```
+## Repository map
 
----
+| Path | Purpose |
+|---|---|
+| `pve-ais/`, `scripts/proxmox/infra/` | Automated Proxmox installation and Hyper-V setup |
+| `infrastructure/`, `modules/infrastructure/` | Proxmox cluster, Ceph, DNS, Harbor, CA and Talos templates |
+| `kubernetes/packer/` | Management and Argo CD VM templates |
+| `kubernetes/management-cluster/terraform/`, `kubernetes/argocd-cluster/terraform/` | Clone and start the kind-cluster VMs |
+| `kubernetes/talos-cluster/` | Generate the Talos bundle and Argo CD application |
+| `kubernetes/talos-ecoysytem/` | Register Talos and create ecosystem applications (directory spelling is intentional) |
+| `kubernetes/post-provisioning-commands.yml` | Original ordered workstation handoff commands, explained in the Kubernetes guide |
 
-## 📁 Repository Structure
-
-```
-pve-lab-stack/
-├── infra/                  # Stage 1 — Proxmox + Talos cluster
-├── k8s-ecosystem/          # Stage 2 — Kubernetes ecosystem
-├── modules/
-│   ├── infra/              # Infra Terraform module
-│   └── k8s-ecosystem/      # K8s ecosystem Terraform module
-├── manuals/
-│   ├── PVE-setup.md        # Proxmox VE setup guide
-│   ├── PVE-manual-install.md
-│   └── Talos-K8s-setup.md  # Talos + K8s ecosystem deployment guide
-├── scripts/
-│   ├── setup-lab-tools.ps1 # Install all required local tools
-│   ├── add-hosts.ps1       # Hosts file management (run by Terraform)
-│   ├── create-pve-nodes.ps1
-│   └── generate-ais-image.sh
-├── pve-ais/                # Proxmox Auto Install answer files
-├── pve-ais-image/
-└── ssl/                    # Generated CA certs (git-ignored)
-```
-
----
-
-## 🚀 Deployment
-
-The lab is provisioned in two sequential Terraform stages.
-
-### Prerequisites
-
-Install all required local tools (run once, elevated PowerShell):
-
-```powershell
-.\scripts\setup-lab-tools.ps1
-```
-
-Installs: `kubectl`, `kubens`, `kubectx`, `kubecolor`, `jq`, `base64`, `vault`, `talosctl`
-
-### Stage 1 — Infra
-
-Provisions: Root CA, Harbor LXC, HAProxy LXC, dnsmasq LXC, Talos VMs, cluster bootstrap, kubeconfig fetch.
-
-```powershell
-cd infra
-terraform init
-terraform apply
-```
-
-### Stage 2 — K8s Ecosystem
-
-Provisions: Proxmox CSI, cert-manager, kube-vip, NGINX Gateway Fabric, ArgoCD, Vault (auto-init + unseal).
-
-```powershell
-cd k8s-ecosystem
-terraform init
-terraform apply
-```
-
-Run `terraform output` after apply for endpoints and credential retrieval commands.
-
-> See [manuals/PVE-setup.md](manuals/PVE-setup.md) for the full Proxmox setup guide and [manuals/Talos-K8s-setup.md](manuals/Talos-K8s-setup.md) for the complete Terraform deployment guide.
-
----
-
-## 🌐 Key Endpoints
-
-| Service | URL |
-| :--- | :--- |
-| **Proxmox UI** | `https://pve-node1.lab.local:8006` |
-| **Harbor** | `https://harbor.lab.local` |
-| **ArgoCD** | `https://argocd.lab.local` |
-| **Vault** | `https://vault.lab.local` |
-
-All hostnames are added to the local `hosts` file automatically by Stage 1 Terraform.
-
----
-
-## 🔧 Local Network Layout
-
-| Host | IP |
-| :--- | :--- |
-| pve-node1 | `10.0.0.100` |
-| pve-node2 | `10.0.0.101` |
-| pve-node3 | `10.0.0.102` |
-| Harbor LXC | `10.0.0.50` |
-| HAProxy LXC | `10.0.0.70` |
-| dnsmasq LXC | `10.0.0.53` |
-| talos-node1/2/3 | `10.0.0.60–62` |
-| talos-worker1/2/3 | `10.0.0.63–65` |
-| Ingress (Gateway) | `10.0.0.200` |
+Terraform state, generated manifests, kubeconfigs, Packer inputs and `ssl/`
+can contain passwords, tokens and private keys. See the
+[GitOps security checklist](manuals/Talos-K8s-setup.md#before-starting-gitops-and-credential-stop-points)
+before committing or pushing. Restrict access and back up secrets securely;
+base64 and private repositories are not secret-management systems.

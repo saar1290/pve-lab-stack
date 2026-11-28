@@ -114,7 +114,7 @@ spec:
             kind: RegistryAuthConfig
             name: harbor.lab.local
             username: admin
-            password: "UQqT1wZyxfSP7E6s"
+            password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"
         - |
             apiVersion: v1alpha1
             kind: KubeletConfig
@@ -265,7 +265,7 @@ spec:
             kind: RegistryAuthConfig
             name: harbor.lab.local
             username: admin
-            password: "UQqT1wZyxfSP7E6s"
+            password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"
         - |
             apiVersion: v1alpha1
             kind: KubeletConfig
