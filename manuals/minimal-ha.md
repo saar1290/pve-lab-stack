@@ -36,6 +36,8 @@
 | Harbor (registry) LXC | 2 | 4 GB | 40 GB |
 | **Total** | **27** | **43.5 GB** | **227 GB** |
 
+At the minimum size, that leaves 9 vCPU and 28.5 GB RAM across the 3 nodes for Proxmox and Ceph themselves (21 vCPU and 64.5 GB at the recommended size). On Ceph, the guests plus 20 GB of CephFS take 741 GB of the 900 GB raw, leaving about 159 GB raw, which is about 53 GB of usable space at pool size 3. Proxmox itself lives on the 64 GB OS disks.
+
 > [!NOTE]
 > These are sizing targets. The current code uses different values (for example dnsmasq instead of BIND, and larger Talos disks). See [Guide 1, Step 0](PVE-setup.md#-step-0--check-the-plan).
 
