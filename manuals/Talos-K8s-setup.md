@@ -8,28 +8,12 @@
 
 | ⏱️ Takes | 🧰 You run | 🏁 You end with |
 |---|---|---|
-| ~1–2 hours | PowerShell on the same Windows host | Two kind clusters (management + Argo CD) and a Talos cluster with MetalLB, cert-manager, NGINX Gateway Fabric and Proxmox CSI |
+| ~1–2 hours | A terminal on the same Windows host | Two kind clusters (management + Argo CD) and a Talos cluster with MetalLB, cert-manager, NGINX Gateway Fabric and Proxmox CSI |
 
 > [!IMPORTANT]
 > **Before you start:** [Guide 1](PVE-setup.md) is done and healthy, and your SOPS key exists ([secrets guide](secrets-sops.md), Step 1). Each stage reads the Terraform state of the stages before it, so keep using the **same checkout**.
 
-Set these once per PowerShell session, from the repo root:
-
-```powershell
-$Repo       = (Get-Location).Path
-$KubeDir    = "$env:USERPROFILE\.kube"
-$MainConfig = "$KubeDir\config.yaml"
-
-# Fetches a kubeconfig over SSH and merges it into $MainConfig (context name = $Name)
-function Import-LabKubeconfig {
-    param($Name, $SshHost, $Command)
-    $config = ssh "ubuntu@$SshHost" $Command
-    if ($LASTEXITCODE -ne 0 -or -not $config) { throw "Could not get the kubeconfig for $Name" }
-    [IO.File]::WriteAllText("$KubeDir\$Name.yaml", ($config -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-    kubeconfig-merge.exe --kubeconfig $MainConfig --file "$KubeDir\$Name.yaml" --override
-    if ($LASTEXITCODE -ne 0) { throw "Merging the kubeconfig for $Name failed" }
-}
-```
+Every code block starts from the **repository root**. The kubeconfig commands are the ones in [`post-provisioning-commands.yml`](post-provisioning-commands.yml).
 
 ---
 
@@ -39,14 +23,6 @@ function Import-LabKubeconfig {
 
 1. **Packer variables.** Review both `variables.pkrvars.hcl` files in [`managment-cluster`](../kubernetes/packer/managment-cluster) and [`argocd-cluster`](../kubernetes/packer/argocd-cluster) (the `managment` spelling is the real path). Check node, storage, IPs, DNS, SSH key paths and `packer_host_ip`. VM IDs 102 and 104 must be free.
 2. **Packer credentials.** Copy [`template-credentials.pkr.hcl`](../kubernetes/packer/template-credentials.pkr.hcl) to `kubernetes/packer/credentials.pkr.hcl` and set the Proxmox API URL, user and password. The file is git-ignored.
-3. **kube folder.**
-
-   ```powershell
-   New-Item -ItemType Directory -Force $KubeDir | Out-Null
-   if (-not (Test-Path $MainConfig)) {
-       [IO.File]::WriteAllText($MainConfig, "apiVersion: v1`nkind: Config`n", [Text.UTF8Encoding]::new($false))
-   }
-   ```
 
 <details>
 <summary><b>Why?</b> Packer details</summary>
@@ -71,14 +47,14 @@ Argo CD reads your fork through a GitHub App, even if the repo is public.
 
 ## 🏢 A3 · Build the management cluster
 
-```powershell
-Set-Location "$Repo\kubernetes\packer\managment-cluster"
+```sh
+cd kubernetes/packer/managment-cluster
 packer init .
-packer build -var-file=variables.pkrvars.hcl -var-file=..\credentials.pkr.hcl .
-
-Set-Location "$Repo\kubernetes\management-cluster\terraform"
+packer build -var-file=variables.pkrvars.hcl -var-file=../credentials.pkr.hcl .
+cd ../../management-cluster/terraform
 terraform init
 terraform apply
+cd ../../..
 ```
 
 Packer builds template 102 with kind, Cluster API, CAPMOX and the Talos providers, and saves `~\.kube\management-cluster.yaml`. The Argo CD build needs that exact file name.
@@ -86,42 +62,51 @@ Packer builds template 102 with kind, Cluster API, CAPMOX and the Talos provider
 Connect to it:
 
 ```powershell
-Import-LabKubeconfig -Name kind-management -SshHost management.lab.local -Command 'kind get kubeconfig --name management'
+New-Item -ItemType File -Path ~\.kube\config.yaml -Force
+ssh ubuntu@management.lab.local 'kind get kubeconfig --name management' > ~\.kube\kind-management.yaml
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\kind-management.yaml --override
 kubectl --context kind-management get pods -A
 ```
+
+> [!WARNING]
+> The first line **empties** an existing `~\.kube\config.yaml`. Back it up first if you already use it.
 
 > [!TIP]
 > **✅ Check:** the node is Ready and the CAPI, CAPMOX and Talos provider pods are running. If the build stalls, look at the VM console and `/var/log/install-kind-management.log`.
 
 ## 🔁 A4 · Build the Argo CD cluster
 
-```powershell
-Set-Location "$Repo\kubernetes\packer\argocd-cluster"
+```sh
+cd kubernetes/packer/argocd-cluster
 packer init .
-packer build -var-file=variables.pkrvars.hcl -var-file=..\credentials.pkr.hcl .
-
-Set-Location "$Repo\kubernetes\argocd-cluster\terraform"
+packer build -var-file=variables.pkrvars.hcl -var-file=../credentials.pkr.hcl .
+cd ../../argocd-cluster/terraform
 terraform init
 terraform apply
+cd ../../..
 ```
 
 The build installs kind, cert-manager, Gateway API, NGINX Gateway Fabric and Argo CD with the **SOPS plugin**, adds the GitHub App, and registers `management-cluster`.
 
-Connect, then give Argo CD your SOPS key:
+Connect to it:
 
 ```powershell
-Import-LabKubeconfig -Name kind-argocd -SshHost argocd.lab.local -Command 'kind get kubeconfig --name argocd'
+ssh ubuntu@argocd.lab.local 'kind get kubeconfig --name argocd' > ~\.kube\kind-argocd.yaml
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\kind-argocd.yaml --override
+```
 
-kubectl --context kind-argocd -n argocd create secret generic sops-age-key `
-  --from-file=keys.txt="$env:APPDATA\sops\age\keys.txt"
+Give Argo CD your SOPS key:
+
+```powershell
+kubectl --context kind-argocd -n argocd create secret generic sops-age-key --from-file=keys.txt=$env:APPDATA/sops/age/keys.txt
 kubectl --context kind-argocd -n argocd rollout restart deployment argocd-repo-server
 ```
 
-Get the admin password into your session (it isn't printed):
+Get the admin password, and put it where Terraform looks for it:
 
 ```powershell
-$encoded = kubectl --context kind-argocd -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}'
-$env:ARGOCD_AUTH_PASSWORD = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" --context kind-argocd | base64 -d
+$env:ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret --context kind-argocd -o jsonpath="{.data.password}" | base64 -d)"
 ```
 
 > [!TIP]
@@ -135,16 +120,16 @@ $env:ARGOCD_AUTH_PASSWORD = [Text.Encoding]::UTF8.GetString([Convert]::FromBase6
 
 Review [`kubernetes/talos-cluster/main.tf`](../kubernetes/talos-cluster/main.tf): `github_username`, versions, VIP, template IDs, sizes, and your `sops_age_public_key`.
 
-```powershell
-Set-Location "$Repo\kubernetes\talos-cluster"
+```sh
+cd kubernetes/talos-cluster
 terraform init
 terraform apply
+cd ../..
 ```
 
 This writes `cluster-bundle.yaml` (with placeholders), `.sops.yaml` and the encrypted `talos-lab.enc.yaml`, and creates the Argo CD app. **Push them** so Argo CD can see them:
 
-```powershell
-Set-Location $Repo
+```sh
 git add .sops.yaml kubernetes/gitops
 git commit -m "Talos cluster bundle and encrypted secrets"
 git push
@@ -152,7 +137,7 @@ git push
 
 Watch it come up (it takes a while):
 
-```powershell
+```sh
 kubectl --context kind-argocd -n argocd get applications
 kubectl --context kind-management -n talos-system get clusters,machines
 ```
@@ -162,17 +147,13 @@ kubectl --context kind-management -n talos-system get clusters,machines
 When the cluster exists:
 
 ```powershell
-Import-LabKubeconfig -Name talos-lab -SshHost management.lab.local `
-  -Command 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab'
-
-$encoded = ssh ubuntu@management.lab.local 'kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o jsonpath="{.data.talosconfig}"'
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.talos" | Out-Null
-[IO.File]::WriteAllBytes("$env:USERPROFILE\.talos\talosconfig", [Convert]::FromBase64String(($encoded -join '')))
-
+ssh ubuntu@management.lab.local 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab' > ~/.kube/talos-lab.yaml
+kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\talos-lab.yaml --override
+ssh ubuntu@management.lab.local kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o json | jq -r '.data.talosconfig' | base64 -d > ~\.talos\talosconfig
 kubectl --context talos-lab get nodes
 ```
 
-`setup-lab-tools.ps1` already points `TALOSCONFIG` at `~\.talos\talosconfig`. Back up an existing file first, because this overwrites it.
+Create the `~\.talos` folder first if it doesn't exist. `setup-lab-tools.ps1` points `TALOSCONFIG` at `~\.talos\talosconfig`, so `talosctl` finds it without extra flags.
 
 > [!TIP]
 > **✅ Check:** all nodes Ready and `kube-system` pods running.
@@ -186,12 +167,11 @@ kubectl --context talos-lab get nodes
 
 Review [`kubernetes/talos-ecoysytem/main.tf`](../kubernetes/talos-ecoysytem/main.tf), then:
 
-```powershell
-Set-Location "$Repo\kubernetes\talos-ecoysytem"
+```sh
+cd kubernetes/talos-ecoysytem
 terraform init
 terraform apply
-
-Set-Location $Repo
+cd ../..
 git add kubernetes/gitops
 git commit -m "Ecosystem manifests and encrypted cert-manager key"
 git push
@@ -201,7 +181,7 @@ This registers Talos in Argo CD and deploys MetalLB, cert-manager (its CA key vi
 
 > [!TIP]
 > **✅ Check:**
-> ```powershell
+> ```sh
 > kubectl --context kind-argocd -n argocd get applications
 > kubectl --context talos-lab get pods -A
 > kubectl --context talos-lab get storageclass
@@ -217,10 +197,9 @@ This registers Talos in Argo CD and deploys MetalLB, cert-manager (its CA key vi
 <summary><b>📝 Notes and limits</b></summary>
 
 - Terraform also renders a CoreDNS patch, but only writes the file; it doesn't apply it.
-- Vault and an HAProxy LXC aren't part of this lab. Secrets use [SOPS](secrets-sops.md).
-- `kubeconfig-merge --override` replaces a context with the same name. Back up existing kubeconfigs first.
+- `kubeconfig-merge --override` replaces a context with the same name.
 - The management kubeconfig built into the Argo CD VM must reach the management API **from that VM**, not just from Windows.
-- The raw handoff commands are also in [`post-provisioning-commands.yml`](post-provisioning-commands.yml).
+- In Windows PowerShell 5.1, `>` may write files as UTF-16. If `kubeconfig-merge` can't read a file, run the commands in PowerShell 7.
 
 </details>
 

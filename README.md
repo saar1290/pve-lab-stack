@@ -63,12 +63,13 @@ Argo CD reads everything from GitHub. Passwords and keys are stored there **encr
 | | Single node | HA |
 |---|---|---|
 | Proxmox nodes | 1 | 3 |
+| Storage | Local (`ceph_enabled = false`) | Ceph |
 | Talos | 1 control plane + 1 worker | 3 control planes + 3 workers |
 | Survives a node failure | ❌ | ✅ (at recommended size) |
 | Details | [single-node spec](manuals/minimal-single-node.md) | [HA spec](manuals/minimal-ha.md) |
 
 > [!IMPORTANT]
-> The code currently builds the **HA layout** (3 nodes, Ceph pool size 3). The single-node spec is a sizing target; it needs code changes before it works.
+> The defaults build the **HA layout**. A single node needs **`ceph_enabled = false`** plus the root settings listed on the [single-node page](manuals/minimal-single-node.md#-switching-from-the-ha-defaults).
 
 ## 🔐 Secrets in one minute
 

@@ -53,14 +53,13 @@ Terraform writes the repo-root `.sops.yaml` from it. That file only contains the
 Do this **once, right after the Argo CD VM is built** (Guide 2, Part A). The Packer build doesn't create it.
 
 ```powershell
-kubectl --context kind-argocd -n argocd create secret generic sops-age-key `
-  --from-file=keys.txt="$env:APPDATA\sops\age\keys.txt"
+kubectl --context kind-argocd -n argocd create secret generic sops-age-key --from-file=keys.txt=$env:APPDATA/sops/age/keys.txt
 kubectl --context kind-argocd -n argocd rollout restart deployment argocd-repo-server
 ```
 
 > [!TIP]
 > **✅ Check:** the key is mounted in the plugin sidecar:
-> ```powershell
+> ```sh
 > kubectl --context kind-argocd -n argocd exec deploy/argocd-repo-server -c avp -- ls /sops/age
 > ```
 > You should see `keys.txt`.
@@ -105,34 +104,6 @@ The plaintext input (`ssl/*.dec.yaml`) stays in the git-ignored `ssl/` folder.
 
 </details>
 
-## ✍️ Adding or changing a secret by hand
-
-Tell sops which editor to use, then edit. It decrypts to a temporary file and re-encrypts when you close the editor:
-
-```powershell
-$env:SOPS_EDITOR = "notepad"
-sops edit kubernetes/gitops/secrets/talos-lab.enc.yaml
-```
-
-To put a **file's content** in without typing it (it's never shown or saved in plain text), for example a key as base64:
-
-```sh
-printf '"%s"' "$(base64 < path/to/key.pem | tr -d '\n')" \
-  | sops set --value-stdin kubernetes/gitops/secrets/<name>.enc.yaml '["my_key"]'
-```
-
-`sops set` needs a file that's already encrypted, and the value must be JSON, which is why it's wrapped in quotes.
-
-Then reference it in a manifest. The path is relative to the Argo CD app folder:
-
-```yaml
-password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"        # from talos-lab/
-tls.key:  "<path:../../secrets/cert-manager.enc.yaml#tls_key>"          # from ecosystem/cert-manager/
-```
-
-> [!NOTE]
-> Placeholders go in the Terraform **templates** (`*.tpl`), not only in the generated file. Otherwise the next apply brings back the plaintext.
-
 ## 🧪 Test it end to end
 
 After pushing:
@@ -148,9 +119,7 @@ The second command should print **nothing**, which means every placeholder was f
 
 | Error | Cause | Fix |
 |---|---|---|
-| `sops metadata not found` | `sops edit` on a file that isn't encrypted yet | Encrypt it first: `sops encrypt --in-place <file>` |
 | `no matching creation rules found` | The path doesn't match `.sops.yaml` (e.g. `secrets/` outside `kubernetes/gitops/`) | Check the path; it must contain `kubernetes/gitops/secrets/` and end in `.enc.yaml` |
-| `no editor available` | No editor set | `$env:SOPS_EDITOR = "notepad"` |
 | `cannot unmarshal !!str ... into map` | Input file isn't YAML `key: value` | Write it as `tls_key: <value>` |
 | `Object 'Kind' is missing` (in Argo CD) | AVP read a Helm `values.yaml` as a manifest | Argo CD values must skip `values*.yaml` in the plugin's `generate` command |
 | `<path:...>` still in the rendered manifests | App not handled by the plugin, or a cached render | `argocd app get <app> --hard-refresh`; check the plugin logs: `kubectl -n argocd logs deploy/argocd-repo-server -c avp` |

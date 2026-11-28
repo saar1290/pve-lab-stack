@@ -10,11 +10,27 @@
 > This is the smallest footprint for this project. There is no smaller tier; below these numbers, expect failures.
 
 > [!WARNING]
-> **No failover, no data redundancy.** One Proxmox node, one Ceph OSD (pool size 1), one Talos control plane. If a disk, the node or the control plane fails, you wipe and redeploy from Packer and Terraform.
->
-> The current code builds the HA layout (Ceph pool size 3). This tier needs code changes before it works.
+> **No failover, no data redundancy.** One Proxmox node, no Ceph, one Talos control plane. If the disk, the node or the control plane fails, you wipe and redeploy from Packer and Terraform.
 
-**Topology:** 1 Proxmox node running everything. Talos runs 1 control plane + 1 worker.
+**Topology:** 1 Proxmox node running everything on its local storage. Talos runs 1 control plane + 1 worker.
+
+## 🔀 Switching from the HA defaults
+
+Single-node mode **requires `ceph_enabled = false`**. Guests then use the node's local storage instead of Ceph.
+
+| File | Change |
+|---|---|
+| [`scripts/proxmox/infra/create-pve-nodes.ps1`](../scripts/proxmox/infra/create-pve-nodes.ps1) | `$VMCount = 1` |
+| `pve-ais/` | Only `pve-node-1.toml` |
+| [`infrastructure/main.tf`](../infrastructure/main.tf) | One entry in `pve_nodes`<br/>`ceph_enabled = false`<br/>`vm_datastore = "local-lvm"`<br/>`image_datastore = "local"` |
+| Both Packer `variables.pkrvars.hcl` ([management](../kubernetes/packer/managment-cluster/variables.pkrvars.hcl), [Argo CD](../kubernetes/packer/argocd-cluster/variables.pkrvars.hcl)) | `vm_datastore = "local-lvm"`<br/>`image_datastore = "local"` |
+| [`kubernetes/talos-cluster/main.tf`](../kubernetes/talos-cluster/main.tf) | `cp_replicas = 1`, `worker_replicas = 1` |
+
+> [!NOTE]
+> `image_datastore` receives ISOs, LXC templates (`vztmpl`) and the Talos image (`import`). If the `local` storage doesn't allow all of them, enable them on the node:
+> ```sh
+> pvesm set local --content iso,vztmpl,backup,import,snippets
+> ```
 
 ## 🖥️ Proxmox node
 
@@ -22,8 +38,7 @@
 |---|---|
 | vCPU | 18 |
 | RAM | 32 GB |
-| OS disk | 64 GB |
-| Ceph OSD disk | 300 GB |
+| OS disk (also holds the guests) | 250 GB (the VM script's default) |
 
 ## 📦 Guests
 
@@ -39,11 +54,11 @@
 <details>
 <summary><b>💡 Notes</b></summary>
 
-- **Ceph:** one OSD with pool size 1. Guests use about 152 GB of the 300 GB OSD, about 51% full.
+- **Storage:** guests use about 152 GB on `local-lvm`, so the 250 GB OS disk leaves room for the Proxmox system and images.
 - **Talos control plane:** 8 GB, because it ran out of memory at 4 GB under Argo CD sync load.
 - **Hyper-V:** nested virtualization and MAC address spoofing on the Proxmox VM.
 - **Harbor:** needs nesting and keyctl enabled. It can be stopped between rebuilds, but must be running at bootstrap.
 - **Bootstrap order:** Harbor and DNS before the Kubernetes clusters.
-- **Upgrade path:** moving to HA later means two more Proxmox nodes plus the [HA spec](minimal-ha.md).
+- **Upgrade path:** moving to HA later means two more Proxmox nodes, Ceph enabled, plus the [HA spec](minimal-ha.md).
 
 </details>

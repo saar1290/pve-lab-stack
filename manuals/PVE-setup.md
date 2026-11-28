@@ -16,7 +16,7 @@ All commands run from the **repository root** unless a step says otherwise.
 
 ## 📋 Step 0 · Check the plan
 
-1. Pick a size: [HA](minimal-ha.md) (what the code builds) or [single node](minimal-single-node.md) (needs code changes).
+1. Pick a size: [HA](minimal-ha.md) (the defaults) or [single node](minimal-single-node.md) (see its page for the settings to change).
 2. Compare it with what the code creates today:
 
    | Item | Current code |
@@ -37,7 +37,6 @@ All commands run from the **repository root** unless a step says otherwise.
 <details>
 <summary><b>Why?</b> Ceph disks, HA and storage tips</summary>
 
-- Ceph is fixed at pool size 3 / min_size 2. Setting `pve_nodes` to one node is accepted but **won't** give you a working single-node Ceph.
 - Three nodes and three control planes don't prove HA by themselves. Test placement and node failure.
 - The WAL/DB disk carries latency-sensitive I/O, so put it on faster storage than the OSD data. In the script, `$vmPath` holds the WAL/DB VHDX and `$vmCephPath` the OSD VHDX. Check the **physical** disks behind those paths, not just drive letters.
 - Changing the script doesn't resize existing VHDX files.
@@ -53,10 +52,7 @@ All commands run from the **repository root** unless a step says otherwise.
    .\scripts\services\setup-lab-tools.ps1
    ```
 
-   It installs jq, Terraform, kubectl, kubens/kubectx, kubecolor, talosctl, kubeconfig-merge, **sops** and **age**. It also creates your SOPS key (see the [secrets guide](secrets-sops.md)) and sets up your PowerShell profile. Open a new terminal afterwards.
-
-   > [!NOTE]
-   > **Packer is not included.** Install it separately, for example with `choco install packer`.
+   It installs jq, base64, grep, Terraform, Packer, kubectl, kubens/kubectx, kubecolor, talosctl, kubeconfig-merge, **sops** and **age**. It also creates your SOPS key (see the [secrets guide](secrets-sops.md)) and sets up your PowerShell profile. Open a new terminal afterwards.
 
 3. Keep the default lab addresses, or change them **everywhere** (answer files, VM script, `infrastructure/main.tf`, Packer variables, Talos inputs):
 
@@ -115,8 +111,10 @@ All commands run from the **repository root** unless a step says otherwise.
 
 The VMs start right away and install unattended. When they're up, check each node:
 
-```powershell
-100..102 | ForEach-Object { ssh root@192.168.100.$_ "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log" }
+```sh
+ssh root@192.168.100.100 "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log"
+ssh root@192.168.100.101 "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log"
+ssh root@192.168.100.102 "hostname; lsblk; tail -n 100 /var/log/ais-first-boot.log"
 ```
 
 > [!TIP]
@@ -135,17 +133,18 @@ The VMs start right away and install unattended. When they're up, check each nod
 
 1. Review [`infrastructure/main.tf`](../infrastructure/main.tf): node order, network, storage and versions.
 2. Make sure `prox.lab.local` (your `proxmox_host`) resolves to node 1 on Windows, and SSH works to every node.
-3. Pass the root password through an environment variable (never in a file):
+3. Pass the root password through an environment variable (never in a file), then apply:
 
    ```powershell
-   $env:TF_VAR_proxmox_root_password = Read-Host "Proxmox root password" -MaskInput
-   Set-Location .\infrastructure
-   terraform init
-   terraform plan
-   terraform apply
+   $env:TF_VAR_proxmox_root_password = "<root password>"
    ```
 
-   `-MaskInput` needs PowerShell 7. In Windows PowerShell 5.1, use `Read-Host -AsSecureString` and convert it, or set the variable another way that keeps it out of your history.
+   ```sh
+   cd infrastructure
+   terraform init
+   terraform apply
+   cd ..
+   ```
 
 4. **Approve the Windows certificate prompt** when it appears. It imports the new lab CA.
 
@@ -153,20 +152,22 @@ Terraform forms the cluster, sets up Ceph, creates DNS and Harbor, builds the Ta
 
 ## ✅ Step 5 · Check and collect credentials
 
-```powershell
+```sh
 ssh root@192.168.100.100 "pvecm status; ceph -s; ceph osd tree; pvesm status"
-Test-NetConnection harbor.lab.local -Port 443
-Test-NetConnection dns.lab.local -Port 53
+nslookup harbor.lab.local 192.168.100.53
+curl -I https://harbor.lab.local
 ```
 
 > [!TIP]
-> **✅ Check:** Ceph healthy, storages `k8s-storage` and `shared-fs` present, templates 110/111 present, `clusterctl.yaml` written, Harbor and the Proxmox UI open in the browser. Port 53 above tests TCP only; also try a DNS lookup against `192.168.100.53`.
+> **✅ Check:** Ceph healthy, storages `k8s-storage` and `shared-fs` present, templates 110/111 present, `clusterctl.yaml` written, and Harbor and the Proxmox UI open in the browser.
 
-To see the stored passwords (private terminal only), from `infrastructure/`:
+To see the stored passwords (private terminal only):
 
-```powershell
-terraform output -raw proxmox_root_password; Write-Host ""
-terraform output -raw harbor_password; Write-Host ""
+```sh
+cd infrastructure
+terraform output -raw proxmox_root_password
+terraform output -raw harbor_password
+cd ..
 ```
 
 **➡️ Next:** [set up SOPS secrets](secrets-sops.md), then [Guide 2: Kubernetes](Talos-K8s-setup.md).

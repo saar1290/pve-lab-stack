@@ -61,6 +61,17 @@ if (Get-Command base64 -ErrorAction SilentlyContinue) {
 }
 Write-Ok "base64 ready."
 
+# -- grep (GNU grep for Windows; used by the manuals' check commands) --------
+Write-Step "Checking grep..."
+if (Get-Command grep -ErrorAction SilentlyContinue) {
+    Write-Doing "grep found - upgrading to the latest version..."
+    choco upgrade grep -y --force
+} else {
+    Write-Doing "grep not found - installing..."
+    choco install grep -y --force
+}
+Write-Ok "grep ready."
+
 # -- sops: install or upgrade ------------------------------------------------
 Write-Step "Checking sops..."
 if (Get-Command sops -ErrorAction SilentlyContinue) {
@@ -117,6 +128,17 @@ if (Get-Command terraform -ErrorAction SilentlyContinue) {
     choco install terraform -y --force
 }
 Write-Ok "terraform ready."
+
+# -- packer: install or upgrade ----------------------------------------------
+Write-Step "Checking packer..."
+if (Get-Command packer -ErrorAction SilentlyContinue) {
+    Write-Doing "packer found - upgrading to the latest version..."
+    choco upgrade packer -y --force
+} else {
+    Write-Doing "packer not found - installing..."
+    choco install packer -y --force
+}
+Write-Ok "packer ready."
 
 # -- kubectl: install or upgrade ---------------------------------------------
 # Chocolatey community package id for kubectl is "kubernetes-cli" ("kubectl" is not a valid id).
@@ -329,9 +351,11 @@ Write-Host ""
 Write-Host "  Tools installed:" -ForegroundColor DarkGray
 Write-Host "    jq         : $(& jq --version 2>&1)" -ForegroundColor DarkGray
 Write-Host "    base64     : ready" -ForegroundColor DarkGray
+Write-Host "    grep       : $(& grep --version 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
 Write-Host "    sops       : $(& sops --version 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
 Write-Host "    age        : $(& age --version 2>&1)" -ForegroundColor DarkGray
 Write-Host "    terraform  : $(& terraform --version 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
+Write-Host "    packer     : $(& packer --version 2>&1)" -ForegroundColor DarkGray
 Write-Host "    kubectl    : $(& kubectl version --client 2>&1 | Select-Object -First 1)" -ForegroundColor DarkGray
 Write-Host "    kubens     : ready" -ForegroundColor DarkGray
 Write-Host "    kubectx    : ready" -ForegroundColor DarkGray
