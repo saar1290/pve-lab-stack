@@ -8,6 +8,8 @@ module "talos_cluster" {
   vip_range          = "192.168.100.210-192.168.100.230"
   vip_prefix         = "24"
   dns_servers        = ["192.168.100.53"]
+  # find the key using cat $env:APPDATA/sops/age/keys.txt or wherever your age keys are stored
+  sops_age_public_key = "age12wnk7u6x0fmsnlmdjapk366d5dgnqqdhr4gxmwlmtrpqu4ut9eksh4kt5g"
   cp_vmtmpl_id       = 110
   cp_replicas        = 3
   cp_cores           = 4

@@ -87,3 +87,13 @@ variable "dns_servers" {
   type        = list(string)
   description = "The list of DNS servers for the Kubernetes cluster"
 }
+
+variable "sops_age_public_key" {
+  type        = string
+  description = "age public key (age1...) that SOPS encrypts the GitOps secrets for; written to the repo-root .sops.yaml"
+
+  validation {
+    condition     = startswith(var.sops_age_public_key, "age1")
+    error_message = "sops_age_public_key must be an age public key starting with \"age1\" (never the AGE-SECRET-KEY private key)."
+  }
+}

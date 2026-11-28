@@ -27,6 +27,16 @@ resource "local_file" "cluster_bundle" {
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/cluster-bundle.yaml"
 }
 
+resource "local_file" "sops_config" {
+  content  = <<-YAML
+creation_rules:
+  # [\\/] matches both separators: sops sees backslash paths on Windows.
+  - path_regex: kubernetes[\\/]gitops[\\/]secrets[\\/].*\.enc\.yaml$
+    age: ${var.sops_age_public_key}
+YAML
+  filename = "${path.root}/../../.sops.yaml"
+}
+
 resource "local_sensitive_file" "talos_lab_secrets" {
   content         = "harbor_password: ${jsonencode(local.harbor_password)}\n"
   filename        = "${local.ssl_certs_dir}/talos-lab.dec.yaml"
@@ -36,11 +46,16 @@ resource "local_sensitive_file" "talos_lab_secrets" {
 resource "terraform_data" "encrypted_talos_lab_secrets" {
   triggers_replace = {
     secrets_hash = sha256(local_sensitive_file.talos_lab_secrets.content)
+    sops_config  = sha256(local_file.sops_config.content)
   }
 
   provisioner "local-exec" {
     command = "sops encrypt --filename-override ${local.secrets_enc_file} --output ${local.secrets_enc_file} ${local_sensitive_file.talos_lab_secrets.filename}"
   }
+
+  depends_on = [
+    local_file.sops_config
+  ]
 }
 
 resource "kubernetes_manifest" "talos_argocd_project" {

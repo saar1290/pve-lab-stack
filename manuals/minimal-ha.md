@@ -1,10 +1,17 @@
-# Minimal Spec: HA
+<div align="center">
 
-> This is the smallest supported HA footprint for this project. There is no smaller HA tier. Anything below these numbers is expected to fail.
+[⬅️ Overview](../README.md) &nbsp;·&nbsp; **Sizing: HA** &nbsp;·&nbsp; [Sizing: single node](minimal-single-node.md) &nbsp;·&nbsp; [Guide 1: Proxmox ➡️](PVE-setup.md)
 
-**Topology:** 3 Proxmox nodes, each running Ceph (MON, MGR, one OSD). Talos is 3 control planes + 3 workers. Survives one node, control plane, or worker loss at the recommended size.
+# 🏢 Minimal spec: HA
 
-## Proxmox node (set these on each of the 3 nodes)
+</div>
+
+> [!IMPORTANT]
+> This is the smallest HA footprint for this project. There is no smaller HA tier; below these numbers, expect failures.
+
+**Topology:** 3 Proxmox nodes, each running Ceph (MON, MGR, one OSD). Talos runs 3 control planes + 3 workers. At the recommended size, it survives losing one node, one control plane or one worker.
+
+## 🖥️ Per Proxmox node (set on each of the 3)
 
 | Resource | Minimum | Recommended |
 |---|---|---|
@@ -15,22 +22,28 @@
 
 **Cluster total:** 36–48 vCPU, 72–108 GB RAM, 1.1 TB disk.
 
-## Guests (cluster-wide)
+## 📦 Guests (cluster-wide)
 
 | VM / LXC | vCPU | RAM | Disk |
 |---|---|---|---|
-| Mgmt VM (CAPI, CAPMOX, cabpt, cacppt) | 2 | 3 GB | 15 GB |
-| ArgoCD VM (dedicated kind cluster) | 4 | 6 GB | 20 GB |
-| Talos control plane x3 | 4 each | 6 GB each | 25 GB each |
-| Talos worker x3 | 2 each | 4 GB each | 25 GB each |
-| BIND (DNS) LXC | 1 | 0.5 GB | 2 GB |
+| Management VM (CAPI, CAPMOX, CABPT, CACPPT) | 2 | 3 GB | 15 GB |
+| Argo CD VM (dedicated kind cluster) | 4 | 6 GB | 20 GB |
+| Talos control plane × 3 | 4 each | 6 GB each | 25 GB each |
+| Talos worker × 3 | 2 each | 4 GB each | 25 GB each |
+| DNS LXC | 1 | 0.5 GB | 2 GB |
 | Harbor (registry) LXC | 2 | 4 GB | 40 GB |
 
-## Notes
+> [!NOTE]
+> These are sizing targets. The current code uses different values (for example dnsmasq instead of BIND, and larger Talos disks). See [Guide 1, Step 0](PVE-setup.md#-step-0--check-the-plan).
 
-- **Ceph:** 3 MONs, pool size=3 with min_size=2, host failure domain. Guests use about 247 GB logical (227 GB guests + 20 GB CephFS for ISOs and snippets), which is 741 GB raw across three 300 GB OSDs, about 82% full. That's tight but acceptable for current hardware. Ceph warns at 85%, so watch it, and add disk before adding guests.
-- **Node loss:** the recommended 36 GB per node is needed to survive one node going down. At the 24 GB minimum, guests wait for the node to return.
+<details>
+<summary><b>💡 Notes</b></summary>
+
+- **Ceph:** 3 MONs, pool size 3 / min_size 2, host failure domain. Guests use about 247 GB logical (227 GB guests + 20 GB CephFS for ISOs and snippets). That's 741 GB raw across three 300 GB OSDs, about 82% full: tight but OK. Ceph warns at 85%, so add disk before adding guests.
+- **Node loss:** you need the recommended 36 GB per node to survive one node going down. At 24 GB, guests wait for the node to come back.
 - **Placement:** never put two Talos control planes on the same node.
-- **Talos control plane:** 6 GB each. If ArgoCD syncs cause memory pressure, raise to 8 GB each (+6 GB cluster total).
+- **Talos control plane:** 6 GB each. If Argo CD syncs cause memory pressure, raise to 8 GB each (+6 GB cluster total).
 - **Hyper-V:** nested virtualization and MAC address spoofing on each Proxmox VM.
 - **Harbor:** needs nesting and keyctl enabled.
+
+</details>
