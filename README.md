@@ -66,6 +66,7 @@ Argo CD reads everything from GitHub. Passwords and keys are stored there **encr
 | Storage | Local (`ceph_enabled = false`) | Ceph |
 | Talos | 1 control plane + 1 worker | 3 control planes + 3 workers |
 | Survives a node failure | ❌ | ✅ (at recommended size) |
+| **Windows host needs (minimum)** | **18 vCPU · 32 GB RAM · 250 GB disk** | **36 vCPU · 72 GB RAM · 1.1 TB disk** |
 | Details | [single-node spec](manuals/minimal-single-node.md) | [HA spec](manuals/minimal-ha.md) |
 
 > [!IMPORTANT]

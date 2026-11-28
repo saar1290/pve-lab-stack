@@ -19,8 +19,10 @@
 | RAM | 24 GB | 36 GB (survives one node loss) |
 | OS disk | 64 GB | 64 GB |
 | Ceph OSD disk | 300 GB | 300 GB |
+| **Total for all 3 nodes** | **36 vCPU, 72 GB RAM, 1,092 GB disk** | **48 vCPU, 108 GB RAM, 1,092 GB disk** |
 
-**Cluster total:** 36–48 vCPU, 72–108 GB RAM, 1.1 TB disk.
+> [!TIP]
+> **Your Windows host needs at least the 3-node total** (36 vCPU, 72 GB RAM, about 1.1 TB disk), plus what Windows itself uses.
 
 ## 📦 Guests (cluster-wide)
 
@@ -32,6 +34,7 @@
 | Talos worker × 3 | 2 each | 4 GB each | 25 GB each |
 | DNS LXC | 1 | 0.5 GB | 2 GB |
 | Harbor (registry) LXC | 2 | 4 GB | 40 GB |
+| **Total** | **27** | **43.5 GB** | **227 GB** |
 
 > [!NOTE]
 > These are sizing targets. The current code uses different values (for example dnsmasq instead of BIND, and larger Talos disks). See [Guide 1, Step 0](PVE-setup.md#-step-0--check-the-plan).

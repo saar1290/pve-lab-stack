@@ -40,6 +40,9 @@ Single-node mode **requires `ceph_enabled = false`**. Guests then use the node's
 | RAM | 32 GB |
 | OS disk (also holds the guests) | 250 GB (the VM script's default) |
 
+> [!TIP]
+> **Your Windows host needs at least** 18 vCPU, 32 GB RAM and 250 GB disk for the Proxmox VM, plus what Windows itself uses.
+
 ## 📦 Guests
 
 | VM / LXC | vCPU | RAM | Disk |
@@ -50,7 +53,9 @@ Single-node mode **requires `ceph_enabled = false`**. Guests then use the node's
 | Talos worker | 2 | 4 GB | 30 GB |
 | DNS LXC | 1 | 0.5 GB | 2 GB |
 | Harbor (registry) LXC | 2 | 4 GB | 50 GB |
+| **Total** | **15** | **25.5 GB** | **152 GB** |
 
+That leaves 3 vCPU, 6.5 GB RAM and about 100 GB disk on the node for Proxmox itself and images.
 <details>
 <summary><b>💡 Notes</b></summary>
 
