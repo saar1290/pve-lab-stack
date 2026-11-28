@@ -83,12 +83,6 @@ variable "github_username" {
   description = "The GitHub username for the repository"
 }
 
-variable "harbor_password" {
-  type        = string
-  description = "The password for the Harbor registry"
-  sensitive   = true
-}
-
 variable "dns_servers" {
   type        = list(string)
   description = "The list of DNS servers for the Kubernetes cluster"

@@ -38,12 +38,27 @@ resource "tls_locally_signed_cert" "cert_manager_ca_cert" {
   is_ca_certificate     = true
 }
 
-resource "local_file" "cert_manager_ca_key_pair" {
-  content = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", {
+resource "local_file" "cert_manager_public_key" {
+  content = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", { 
     tls_crt = base64encode(tls_locally_signed_cert.cert_manager_ca_cert.cert_pem)
-    tls_key = base64encode(trimspace(tls_private_key.rsa-4096-cert-manager.private_key_pem))
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/cert-manager/ca-key-pair.yaml"
+}
+
+resource "local_sensitive_file" "cert_manager_private_key" {
+  content         = "tls_key: ${base64encode(trimspace(tls_private_key.rsa-4096-cert-manager.private_key_pem))}\n"
+  filename        = "${local.ssl_certs_dir}/cert-manager.dec.yaml"
+  file_permission = "0600"
+}
+
+resource "terraform_data" "encrypted_cert_manager_private_key" {
+  triggers_replace = {
+    key_hash = sha256(tls_private_key.rsa-4096-cert-manager.private_key_pem)
+  }
+
+  provisioner "local-exec" {
+    command = "sops encrypt --filename-override ${local.private_key_enc_file} --output ${local.private_key_enc_file} ${local_sensitive_file.cert_manager_private_key.filename}"
+  }
 }
 
 resource "kubectl_manifest" "cert_manager_argocd_application" {
@@ -84,6 +99,8 @@ YAML
 
   depends_on = [
     local_file.cert_manager_values,
-    local_file.cert_manager_ca_key_pair
+    local_file.cert_manager_public_key,
+    local_sensitive_file.cert_manager_private_key,
+    terraform_data.encrypted_cert_manager_private_key
   ]
 }

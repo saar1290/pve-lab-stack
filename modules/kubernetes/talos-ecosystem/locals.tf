@@ -1,5 +1,6 @@
 locals {
   ssl_certs_dir           = "${path.root}/../../ssl"
+  private_key_enc_file    = "${path.root}/../../kubernetes/gitops/secrets/cert-manager.enc.yaml"
   github_username         = lookup(data.terraform_remote_state.talos_cluster.outputs, "github_username", "")
   cluster_name            = lookup(data.terraform_remote_state.talos_cluster.outputs, "cluster_name", "")
   endpoint                = lookup(data.terraform_remote_state.talos_cluster.outputs, "endpoint", "")

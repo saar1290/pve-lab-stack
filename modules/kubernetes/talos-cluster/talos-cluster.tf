@@ -7,7 +7,6 @@ resource "local_file" "cluster_bundle" {
     pve_source_node    = local.pve_source_node
     api_server_address = var.api_server_address
     harbor_hostname    = local.harbor_hostname
-    harbor_password    = local.harbor_password
     kubernetes_version = var.kubernetes_version
     talos_version      = var.talos_version
     vip_range          = var.vip_range
@@ -26,6 +25,22 @@ resource "local_file" "cluster_bundle" {
     region             = local.region
   })
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/cluster-bundle.yaml"
+}
+
+resource "local_sensitive_file" "talos_lab_secrets" {
+  content         = "harbor_password: ${jsonencode(local.harbor_password)}\n"
+  filename        = "${local.ssl_certs_dir}/talos-lab.dec.yaml"
+  file_permission = "0600"
+}
+
+resource "terraform_data" "encrypted_talos_lab_secrets" {
+  triggers_replace = {
+    secrets_hash = sha256(local_sensitive_file.talos_lab_secrets.content)
+  }
+
+  provisioner "local-exec" {
+    command = "sops encrypt --filename-override ${local.secrets_enc_file} --output ${local.secrets_enc_file} ${local_sensitive_file.talos_lab_secrets.filename}"
+  }
 }
 
 resource "kubernetes_manifest" "talos_argocd_project" {
@@ -50,7 +65,11 @@ spec:
 YAML
   )
 
-  depends_on = [local_file.cluster_bundle]
+  depends_on = [
+    local_file.cluster_bundle,
+    local_sensitive_file.talos_lab_secrets,
+    terraform_data.encrypted_talos_lab_secrets
+  ]
 }
 
 resource "kubernetes_manifest" "talos_argocd_application" {
@@ -80,6 +99,7 @@ YAML
 
   depends_on = [
     local_file.cluster_bundle,
+    terraform_data.encrypted_talos_lab_secrets,
     kubernetes_manifest.talos_argocd_project
   ]
 }

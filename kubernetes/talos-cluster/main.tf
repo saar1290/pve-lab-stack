@@ -8,7 +8,6 @@ module "talos_cluster" {
   vip_range          = "192.168.100.210-192.168.100.230"
   vip_prefix         = "24"
   dns_servers        = ["192.168.100.53"]
-  harbor_password    = ""
   cp_vmtmpl_id       = 110
   cp_replicas        = 3
   cp_cores           = 4
