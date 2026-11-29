@@ -1,34 +1,23 @@
+# Adds the lab names to the Windows hosts file (add-hosts.sh is the Linux/macOS
+# counterpart). Run it once before
+# `terraform apply` in infrastructure/. The defaults match infrastructure/main.tf;
+# if you change addresses or names there, change them here too (or pass them).
 param (
-    [Parameter(Mandatory=$true)]
-    [string]$PROXMoxHost,
-    [Parameter(Mandatory=$true)]
-    [string]$PVENodes,
-    [Parameter(Mandatory=$true)]
-    [string]$PVEIPs,
-    [Parameter(Mandatory=$true)]
-    [string]$HarborHostname,
-    [Parameter(Mandatory=$true)]
-    [string]$HarborIP,
-    [Parameter(Mandatory=$true)]
-    [string]$DnsHostname,
-    [Parameter(Mandatory=$true)]
-    [string]$DnsIP,
-    [Parameter(Mandatory=$true)]
-    [string]$ArgoCDHostname,
-    [Parameter(Mandatory=$true)]
-    [string]$ArgoCDGrpcHostname,
-    [Parameter(Mandatory=$true)]
-    [string]$ArgoCDIP,
-    [Parameter(Mandatory=$true)]
-    [string]$Domain,
-    [Parameter(Mandatory=$true)]
-    [string]$ManagementHostname,
-    [Parameter(Mandatory=$true)]
-    [string]$ManagementIP,
-    [Parameter(Mandatory=$true)]
-    [string]$TalosVIP,
-    [Parameter(Mandatory=$true)]
-    [string]$TalosHostname
+    [string]$PROXMoxHost        = 'prox.lab.local',
+    [string]$PVENodes           = 'pve-node-1,pve-node-2,pve-node-3',
+    [string]$PVEIPs             = '192.168.100.100,192.168.100.101,192.168.100.102',
+    [string]$HarborHostname     = 'harbor.lab.local',
+    [string]$HarborIP           = '192.168.100.104',
+    [string]$DnsHostname        = 'dns.lab.local',
+    [string]$DnsIP              = '192.168.100.53',
+    [string]$ArgoCDHostname     = 'argocd.lab.local',
+    [string]$ArgoCDGrpcHostname = 'argocd-grpc.lab.local',
+    [string]$ArgoCDIP           = '192.168.100.107',
+    [string]$Domain             = 'lab.local',
+    [string]$ManagementHostname = 'management.lab.local',
+    [string]$ManagementIP       = '192.168.100.106',
+    [string]$TalosVIP           = '192.168.100.240',
+    [string]$TalosHostname      = 'talos.lab.local'
 )
 
 # Add Hosts to the local hosts file

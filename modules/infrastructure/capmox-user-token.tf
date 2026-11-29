@@ -9,7 +9,7 @@ resource "proxmox_virtual_environment_user" "capmox" {
     tls_private_key.rsa-4096-proxmox,
     local_file.proxmox_key_pem,
     local_file.proxmox_cert_pem,
-    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.import_ca_to_trusted_root,
     terraform_data.create_cluster,
     terraform_data.join_node_2,
     terraform_data.join_node_3

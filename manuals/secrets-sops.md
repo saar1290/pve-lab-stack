@@ -30,11 +30,12 @@ No secret server to run: Git is the storage, and your **age private key** is the
 
 ## 🔑 Step 1 · Your key
 
-`setup-lab-tools.ps1` creates the key the first time it runs. It never overwrites an existing one.
+`setup-lab-tools.ps1` (Windows) or `setup-lab-tools.sh` (Linux) creates the key the first time it runs. Neither overwrites an existing one.
 
 | | Where |
 |---|---|
-| Key file (private + public) | `%AppData%\sops\age\keys.txt` |
+| Key file on Windows (private + public) | `%AppData%\sops\age\keys.txt` |
+| Key file on Linux | `~/.config/sops/age/keys.txt` |
 | Public key (`age1...`) | the `# public key:` line in that file |
 
 > [!CAUTION]
@@ -50,10 +51,17 @@ Terraform writes the repo-root `.sops.yaml` from it. That file only contains the
 
 ## 📦 Step 2 · Give Argo CD the key
 
-Do this **once, right after the Argo CD VM is built** (Guide 2, Part A). The Packer build doesn't create it.
+Do this **once, right after the Argo CD VM is built** (Guide 2, Part A). The Packer build doesn't create it. On Windows:
 
 ```powershell
 kubectl --context kind-argocd -n argocd create secret generic sops-age-key --from-file=keys.txt=$env:APPDATA/sops/age/keys.txt
+kubectl --context kind-argocd -n argocd rollout restart deployment argocd-repo-server
+```
+
+On Linux:
+
+```sh
+kubectl --context kind-argocd -n argocd create secret generic sops-age-key --from-file=keys.txt=$HOME/.config/sops/age/keys.txt
 kubectl --context kind-argocd -n argocd rollout restart deployment argocd-repo-server
 ```
 
@@ -94,10 +102,8 @@ git push
 Terraform encrypts again only when the secret or `.sops.yaml` changes. To force it, for example after deleting an `.enc.yaml`:
 
 ```sh
-# from kubernetes/talos-cluster
-terraform apply -replace=module.talos_cluster.terraform_data.encrypted_talos_lab_secrets
-# from kubernetes/talos-ecoysytem
-terraform apply -replace=module.talos-ecosystem.terraform_data.encrypted_cert_manager_private_key
+terraform -chdir=kubernetes/talos-cluster apply -replace=module.talos_cluster.terraform_data.encrypted_talos_lab_secrets
+terraform -chdir=kubernetes/talos-ecoysytem apply -replace=module.talos-ecosystem.terraform_data.encrypted_cert_manager_private_key
 ```
 
 The plaintext input (`ssl/*.dec.yaml`) stays in the git-ignored `ssl/` folder.

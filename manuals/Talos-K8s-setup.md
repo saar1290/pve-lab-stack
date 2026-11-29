@@ -8,12 +8,12 @@
 
 | ⏱️ Takes | 🧰 You run | 🏁 You end with |
 |---|---|---|
-| ~1–2 hours | A terminal on the same Windows host | Two kind clusters (management + Argo CD) and a Talos cluster with MetalLB, cert-manager, NGINX Gateway Fabric and Proxmox CSI |
+| ~1–2 hours | A terminal on the same workstation as Guide 1 (Windows or Linux) | Two kind clusters (management + Argo CD) and a Talos cluster with MetalLB, cert-manager, NGINX Gateway Fabric and Proxmox CSI |
 
 > [!IMPORTANT]
 > **Before you start:** [Guide 1](PVE-setup.md) is done and healthy, and your SOPS key exists ([secrets guide](secrets-sops.md), Step 1). Each stage reads the Terraform state of the stages before it, so keep using the **same checkout**.
 
-Every code block starts from the **repository root**. The kubeconfig commands are the ones in [`post-provisioning-commands.yml`](post-provisioning-commands.yml).
+Every code block starts from the **repository root**. Where a step differs, there's a PowerShell block for Windows and a shell block for Linux. Everything else, including Packer and Terraform, is the same on both, and the same whether Proxmox runs on Hyper-V or bare metal.
 
 ---
 
@@ -51,15 +51,14 @@ Argo CD reads your fork through a GitHub App, even if the repo is public.
 cd kubernetes/packer/managment-cluster
 packer init .
 packer build -var-file=variables.pkrvars.hcl -var-file=../credentials.pkr.hcl .
-cd ../../management-cluster/terraform
-terraform init
-terraform apply
 cd ../../..
+terraform -chdir=kubernetes/management-cluster/terraform init
+terraform -chdir=kubernetes/management-cluster/terraform apply
 ```
 
-Packer builds template 102 with kind, Cluster API, CAPMOX and the Talos providers, and saves `~\.kube\management-cluster.yaml`. The Argo CD build needs that exact file name.
+Packer builds template 102 with kind, Cluster API, CAPMOX and the Talos providers, and saves `~/.kube/management-cluster.yaml`. The Argo CD build needs that exact file name.
 
-Connect to it:
+Connect to it. On Windows:
 
 ```powershell
 New-Item -ItemType File -Path ~\.kube\config.yaml -Force
@@ -68,8 +67,17 @@ kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --fil
 kubectl --context kind-management get pods -A
 ```
 
+On Linux:
+
+```sh
+mkdir -p ~/.kube && : > ~/.kube/config.yaml
+ssh ubuntu@management.lab.local 'kind get kubeconfig --name management' > ~/.kube/kind-management.yaml
+kubeconfig-merge --kubeconfig ~/.kube/config.yaml --file ~/.kube/kind-management.yaml --override
+kubectl --context kind-management get pods -A
+```
+
 > [!WARNING]
-> The first line **empties** an existing `~\.kube\config.yaml`. Back it up first if you already use it.
+> The first line **empties** an existing `~/.kube/config.yaml`. Back it up first if you already use it.
 
 > [!TIP]
 > **✅ Check:** the node is Ready and the CAPI, CAPMOX and Talos provider pods are running. If the build stalls, look at the VM console and `/var/log/install-kind-management.log`.
@@ -80,33 +88,53 @@ kubectl --context kind-management get pods -A
 cd kubernetes/packer/argocd-cluster
 packer init .
 packer build -var-file=variables.pkrvars.hcl -var-file=../credentials.pkr.hcl .
-cd ../../argocd-cluster/terraform
-terraform init
-terraform apply
 cd ../../..
+terraform -chdir=kubernetes/argocd-cluster/terraform init
+terraform -chdir=kubernetes/argocd-cluster/terraform apply
 ```
 
 The build installs kind, cert-manager, Gateway API, NGINX Gateway Fabric and Argo CD with the **SOPS plugin**, adds the GitHub App, and registers `management-cluster`.
 
-Connect to it:
+Connect to it. On Windows:
 
 ```powershell
 ssh ubuntu@argocd.lab.local 'kind get kubeconfig --name argocd' > ~\.kube\kind-argocd.yaml
 kubeconfig-merge.exe --kubeconfig C:\Users\$env:USERNAME\.kube\config.yaml --file C:\Users\$env:USERNAME\.kube\kind-argocd.yaml --override
 ```
 
-Give Argo CD your SOPS key:
+On Linux:
+
+```sh
+ssh ubuntu@argocd.lab.local 'kind get kubeconfig --name argocd' > ~/.kube/kind-argocd.yaml
+kubeconfig-merge --kubeconfig ~/.kube/config.yaml --file ~/.kube/kind-argocd.yaml --override
+```
+
+Give Argo CD your SOPS key ([details](secrets-sops.md#-step-2--give-argo-cd-the-key)). On Windows:
 
 ```powershell
 kubectl --context kind-argocd -n argocd create secret generic sops-age-key --from-file=keys.txt=$env:APPDATA/sops/age/keys.txt
 kubectl --context kind-argocd -n argocd rollout restart deployment argocd-repo-server
 ```
 
-Get the admin password, and put it where Terraform looks for it:
+On Linux:
+
+```sh
+kubectl --context kind-argocd -n argocd create secret generic sops-age-key --from-file=keys.txt=$HOME/.config/sops/age/keys.txt
+kubectl --context kind-argocd -n argocd rollout restart deployment argocd-repo-server
+```
+
+Get the admin password, and put it where Terraform looks for it. On Windows:
 
 ```powershell
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" --context kind-argocd | base64 -d
 $env:ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret --context kind-argocd -o jsonpath="{.data.password}" | base64 -d)"
+```
+
+On Linux:
+
+```sh
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' --context kind-argocd | base64 -d
+export ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-secret --context kind-argocd -o jsonpath='{.data.password}' | base64 -d)"
 ```
 
 > [!TIP]
@@ -121,10 +149,8 @@ $env:ARGOCD_AUTH_PASSWORD="$(kubectl -n argocd get secret argocd-initial-admin-s
 Review [`kubernetes/talos-cluster/main.tf`](../kubernetes/talos-cluster/main.tf): `github_username`, versions, VIP, template IDs, sizes, and your `sops_age_public_key`.
 
 ```sh
-cd kubernetes/talos-cluster
-terraform init
-terraform apply
-cd ../..
+terraform -chdir=kubernetes/talos-cluster init
+terraform -chdir=kubernetes/talos-cluster apply
 ```
 
 This writes `cluster-bundle.yaml` (with placeholders), `.sops.yaml` and the encrypted `talos-lab.enc.yaml`, and creates the Argo CD app. **Push them** so Argo CD can see them:
@@ -144,7 +170,7 @@ kubectl --context kind-management -n talos-system get clusters,machines
 
 ## 🔌 B2 · Connect to Talos
 
-When the cluster exists:
+When the cluster exists. On Windows:
 
 ```powershell
 ssh ubuntu@management.lab.local 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab' > ~/.kube/talos-lab.yaml
@@ -153,7 +179,17 @@ ssh ubuntu@management.lab.local kubectl get secret --kubeconfig .kube/config -n 
 kubectl --context talos-lab get nodes
 ```
 
-Create the `~\.talos` folder first if it doesn't exist. `setup-lab-tools.ps1` points `TALOSCONFIG` at `~\.talos\talosconfig`, so `talosctl` finds it without extra flags.
+On Linux:
+
+```sh
+mkdir -p ~/.talos
+ssh ubuntu@management.lab.local 'clusterctl get kubeconfig -n talos-system --kubeconfig .kube/config talos-lab' > ~/.kube/talos-lab.yaml
+kubeconfig-merge --kubeconfig ~/.kube/config.yaml --file ~/.kube/talos-lab.yaml --override
+ssh ubuntu@management.lab.local kubectl get secret --kubeconfig .kube/config -n talos-system talos-lab-talosconfig -o json | jq -r '.data.talosconfig' | base64 -d > ~/.talos/talosconfig
+kubectl --context talos-lab get nodes
+```
+
+On Windows, create the `~\.talos` folder first if it doesn't exist. Both setup scripts point `TALOSCONFIG` at `~/.talos/talosconfig`, so `talosctl` finds it without extra flags.
 
 > [!TIP]
 > **✅ Check:** all nodes Ready and `kube-system` pods running.
@@ -168,10 +204,8 @@ Create the `~\.talos` folder first if it doesn't exist. `setup-lab-tools.ps1` po
 Review [`kubernetes/talos-ecoysytem/main.tf`](../kubernetes/talos-ecoysytem/main.tf), then:
 
 ```sh
-cd kubernetes/talos-ecoysytem
-terraform init
-terraform apply
-cd ../..
+terraform -chdir=kubernetes/talos-ecoysytem init
+terraform -chdir=kubernetes/talos-ecoysytem apply
 git add kubernetes/gitops
 git commit -m "Ecosystem manifests and encrypted cert-manager key"
 git push
@@ -206,6 +240,6 @@ This registers Talos in Argo CD and deploys MetalLB, cert-manager (its CA key vi
 <details>
 <summary><b>♻️ Teardown</b></summary>
 
-Destroy in reverse order, reading every plan: ecosystem → Talos → Argo CD → management, while the management and Proxmox APIs are still reachable. Then continue with the [Proxmox cleanup](PVE-setup.md).
+Destroy in reverse order: ecosystem → Talos → Argo CD → management → infrastructure. The passwords to set and the exact commands are under *Recovery and cleanup* at the end of the [Proxmox guide](PVE-setup.md).
 
 </details>

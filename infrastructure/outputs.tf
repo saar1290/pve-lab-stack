@@ -16,7 +16,7 @@ output "proxmox_host" {
 }
 
 output "proxmox_root_password" {
-  value = module.infra.proxmox_root_password
+  value     = module.infra.proxmox_root_password
   sensitive = true
 }
 
@@ -53,7 +53,7 @@ output "harbor_hostname" {
 }
 
 output "harbor_password" {
-  value = module.infra.harbor_password
+  value     = module.infra.harbor_password
   sensitive = true
 }
 

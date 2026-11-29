@@ -51,7 +51,7 @@ output "harbor_hostname" {
 }
 
 output "harbor_password" {
-  value = random_password.admin_password.result
+  value     = random_password.admin_password.result
   sensitive = true
 }
 

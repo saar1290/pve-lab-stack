@@ -43,6 +43,8 @@ resource "terraform_data" "configure_ceph" {
     ceph_network_cidr  = "${local.pve_ips[0]}${regex("/[0-9]+", var.subnet)}"
     wal_partition_size = var.ceph_wal_partition_size
     db_partition_size  = var.ceph_db_partition_size
+    osd_disk           = var.pve_nodes[count.index].osd_disk
+    wal_db_disk        = var.pve_nodes[count.index].wal_db_disk
   }
 
   connection {
@@ -60,7 +62,7 @@ resource "terraform_data" "configure_ceph" {
   provisioner "remote-exec" {
     inline = [
       "chmod +x /tmp/configure_ceph.sh",
-      "/tmp/configure_ceph.sh ${self.triggers_replace.node_name} ${self.triggers_replace.node_ip} ${self.triggers_replace.bootstrap_node} ${self.triggers_replace.ceph_network_cidr} ${self.triggers_replace.wal_partition_size} ${self.triggers_replace.db_partition_size}"
+      "/tmp/configure_ceph.sh ${self.triggers_replace.node_name} ${self.triggers_replace.node_ip} ${self.triggers_replace.bootstrap_node} ${self.triggers_replace.ceph_network_cidr} ${self.triggers_replace.wal_partition_size} ${self.triggers_replace.db_partition_size} '${self.triggers_replace.osd_disk}' '${self.triggers_replace.wal_db_disk}'"
     ]
   }
 

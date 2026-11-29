@@ -14,10 +14,15 @@ source = "from-answer"
 cidr = ""
 gateway = ""
 dns = ""
+# Picks the NIC to configure. hv_netvsc is the Hyper-V NIC.
+# On a real machine, match your NIC instead, for example by MAC address:
+#   filter.ID_NET_NAME_MAC = "*a1b2c3d4e5f6"
 filter.ID_NET_DRIVER = "hv_netvsc"
 
 [disk-setup]
 filesystem = "xfs"
+# The disk Proxmox is installed on (it is wiped). sda is the Hyper-V OS disk.
+# On a real machine, use its OS disk, for example "nvme0n1". Keep the Ceph disks out of this list.
 disk-list = ["sda"]
 
 [first-boot]

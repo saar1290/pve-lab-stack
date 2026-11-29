@@ -96,71 +96,11 @@ chronyc tracking
 
 echo "NTP configuration complete."
 
-# OSD performance tuning
-# This section applies performance tuning for Ceph OSDs, which is relevant for the AIS lab as it includes Ceph storage.
-
-# Apply immediately to the OSD data disk
-echo "none" > /sys/block/sdb/queue/scheduler
-
-# Verify
-cat /sys/block/sdb/queue/scheduler
-# Expected output: [none] mq-deadline
-
-# Make persistent across reboots via a udev rule (covers all non-rotational disks)
-echo 'ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"' \
-  > /etc/udev/rules.d/60-ssd-scheduler.rules
-udevadm control --reload-rules
-
-# Create WAL+DB partitions on /dev/sdc for Ceph BlueStore
-# /dev/sdc is the dedicated WAL/DB disk created by create-pve-nodes.ps1
-WAL_DB_DISK="/dev/sdc"
-
-echo "=== WAL/DB partition setup: $(date) ==="
-echo "Disk layout at start:"
-lsblk
-
-# Wait up to 60 seconds for the disk to appear (udev may be slow on first boot)
-echo "Waiting for $WAL_DB_DISK to appear..."
-for i in $(seq 1 60); do
-    [ -b "$WAL_DB_DISK" ] && break
-    sleep 1
-done
-
-if [ ! -b "$WAL_DB_DISK" ]; then
-    echo "ERROR: $WAL_DB_DISK not found after 60 seconds. Skipping WAL/DB partition creation."
-else
-    echo "$WAL_DB_DISK found. Current state:"
-    lsblk "$WAL_DB_DISK"
-
-    # Only partition if at least 2 partitions don't already exist
-    PART_COUNT=$(lsblk -n -o NAME "$WAL_DB_DISK" | grep -c "├\|└" || sfdisk -l "$WAL_DB_DISK" 2>/dev/null | grep -cE "^${WAL_DB_DISK}[0-9]")
-    if [ "$PART_COUNT" -ge 2 ]; then
-        echo "$WAL_DB_DISK already has $PART_COUNT partition(s). Skipping."
-    else
-        echo "Creating WAL+DB partitions on $WAL_DB_DISK using sfdisk..."
-        wipefs -a "$WAL_DB_DISK"
-
-        # sfdisk accepts a simple partition script (sizes in sectors, 1 sector = 512 bytes)
-        # WAL: 4 GiB = 8388608 sectors; DB: 40 GiB = 83886080 sectors
-        sfdisk "$WAL_DB_DISK" <<'SFDISK'
-label: gpt
-start=2048,    size=8388608,  name="wal"
-start=8390656, size=83886080, name="db"
-SFDISK
-
-        # Force kernel to re-read the partition table
-        sync
-        blockdev --rereadpt "$WAL_DB_DISK" 2>/dev/null || true
-        udevadm trigger --subsystem-match=block
-        udevadm settle --timeout=10
-
-        sleep 2
-        echo "Partition result:"
-        lsblk "$WAL_DB_DISK"
-        sfdisk -l "$WAL_DB_DISK"
-    fi
-fi
-echo "=== AIS first-boot partition script complete: $(date) ==="
+# Ceph disks (OSD data and WAL/DB) are NOT touched here. Terraform partitions the
+# WAL/DB disk and tunes the OSD disk in configure_ceph.sh, using the disks set per
+# node in pve_nodes (osd_disk, wal_db_disk). Wiping a fixed device such as /dev/sdc
+# on first boot would be unsafe on real machines, where it may hold data.
+echo "=== AIS first-boot disk step skipped (Terraform handles Ceph disks): $(date) ==="
 
 RUNNING_KERNEL=$(uname -r)
 NEWEST_KERNEL=$(dpkg-query -W -f='${Package}\n' 'proxmox-kernel-[0-9]*-pve-signed' 2>/dev/null \

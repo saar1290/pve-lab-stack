@@ -1,3 +1,13 @@
+variable "host_os" {
+  description = "The OS of the workstation running Terraform: \"windows\" or \"linux\". Only picks the scripts that trust the lab CA and clean up known_hosts on that workstation; it doesn't depend on whether Proxmox runs on Hyper-V or bare metal."
+  type        = string
+
+  validation {
+    condition     = contains(["windows", "linux"], var.host_os)
+    error_message = "host_os must be \"windows\" or \"linux\"."
+  }
+}
+
 variable "ca_common_name" {
   description = "The common name for the CA certificate"
   type        = string
@@ -67,10 +77,12 @@ variable "subnet" {
 }
 
 variable "pve_nodes" {
-  description = "Ordered Proxmox VE nodes and their IP addresses; the first node bootstraps the cluster."
+  description = "Ordered Proxmox VE nodes and their IP addresses; the first node bootstraps the cluster. osd_disk and wal_db_disk are the Ceph disks on that node (defaults match the Hyper-V lab); on real machines prefer stable /dev/disk/by-id/ paths."
   type = list(object({
-    name = string
-    ip   = string
+    name        = string
+    ip          = string
+    osd_disk    = optional(string, "/dev/sdb")
+    wal_db_disk = optional(string, "/dev/sdc")
   }))
   nullable = false
 
@@ -97,6 +109,15 @@ variable "pve_nodes" {
   validation {
     condition     = length(distinct([for node in var.pve_nodes : try(node.ip, null)])) == length(var.pve_nodes)
     error_message = "PVE node IP addresses must be unique."
+  }
+
+  validation {
+    condition = alltrue([for node in var.pve_nodes : (
+      can(regex("^/dev/[A-Za-z0-9._:/-]+$", node.osd_disk)) &&
+      can(regex("^/dev/[A-Za-z0-9._:/-]+$", node.wal_db_disk)) &&
+      node.osd_disk != node.wal_db_disk
+    )])
+    error_message = "Each PVE node's osd_disk and wal_db_disk must be different /dev/... paths (for example /dev/sdb or /dev/disk/by-id/nvme-...)."
   }
 }
 

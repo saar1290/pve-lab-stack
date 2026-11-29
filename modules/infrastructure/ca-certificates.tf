@@ -39,10 +39,21 @@ resource "local_file" "ca_private_key_pem" {
   filename = trimspace("${path.root}/../ssl/ca.key")
 }
 
-# Import CA to Windows Trusted Root Certification Authorities store
-resource "terraform_data" "import_ca_to_windows_trusted_root" {
+# Import the CA certificate into the trust store of the machine running Terraform.
+# var.host_os picks the folder: scripts/workstation/windows/import-ca.ps1 (certutil)
+# or scripts/workstation/linux/import-ca.sh.
+resource "terraform_data" "import_ca_to_trusted_root" {
+  triggers_replace = {
+    host_os = var.host_os
+    ca_cert = sha256(tls_self_signed_cert.ca_cert.cert_pem)
+  }
+
   provisioner "local-exec" {
-    command     = "Start-Process powershell -Verb RunAs -ArgumentList '-Command', 'certutil -addstore -f Root ${path.cwd}/../ssl/ca.crt'"
-    interpreter = ["PowerShell"]
+    working_dir = "${path.root}/.."
+    interpreter = var.host_os == "windows" ? ["PowerShell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"] : ["/bin/sh", "-c"]
+    command = (var.host_os == "windows"
+      ? "& './scripts/workstation/${var.host_os}/import-ca.ps1' -CertPath '${abspath(local_file.ca_cert_pem.filename)}'"
+      : "bash ./scripts/workstation/${var.host_os}/import-ca.sh '${abspath(local_file.ca_cert_pem.filename)}'"
+    )
   }
 }

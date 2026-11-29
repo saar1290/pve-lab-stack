@@ -37,7 +37,7 @@ resource "terraform_data" "create_cluster" {
     tls_private_key.rsa-4096-proxmox,
     local_file.proxmox_key_pem,
     local_file.proxmox_cert_pem,
-    terraform_data.import_ca_to_windows_trusted_root
+    terraform_data.import_ca_to_trusted_root
   ]
 }
 
@@ -83,7 +83,7 @@ resource "terraform_data" "bootstrap_cluster_destroy" {
     tls_private_key.rsa-4096-proxmox,
     local_file.proxmox_key_pem,
     local_file.proxmox_cert_pem,
-    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.import_ca_to_trusted_root,
     terraform_data.create_cluster
   ]
 }
@@ -130,7 +130,7 @@ resource "terraform_data" "join_node_2" {
     tls_private_key.rsa-4096-proxmox,
     local_file.proxmox_key_pem,
     local_file.proxmox_cert_pem,
-    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.import_ca_to_trusted_root,
     terraform_data.create_cluster,
     proxmox_virtual_environment_certificate.bootstrap_node_proxmox_cert,
   ]
@@ -178,7 +178,7 @@ resource "terraform_data" "join_node_3" {
     tls_private_key.rsa-4096-proxmox,
     local_file.proxmox_key_pem,
     local_file.proxmox_cert_pem,
-    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.import_ca_to_trusted_root,
     terraform_data.create_cluster,
     proxmox_virtual_environment_certificate.bootstrap_node_proxmox_cert,
     terraform_data.join_node_2
@@ -237,7 +237,7 @@ resource "terraform_data" "node_cluster_destroy" {
     tls_private_key.rsa-4096-proxmox,
     local_file.proxmox_key_pem,
     local_file.proxmox_cert_pem,
-    terraform_data.import_ca_to_windows_trusted_root,
+    terraform_data.import_ca_to_trusted_root,
     terraform_data.create_cluster,
     terraform_data.join_node_2,
     terraform_data.join_node_3

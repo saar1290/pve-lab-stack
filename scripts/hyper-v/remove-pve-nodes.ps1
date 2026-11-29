@@ -7,10 +7,7 @@ param (
     [string]$VmPath = 'D:\VMs\proxmox',
 
     [ValidateNotNullOrEmpty()]
-    [string]$CephPath = 'E:\proxmox-ceph',
-
-    [ValidateRange(1, 86400)]
-    [int]$MergeTimeoutSeconds = 1800
+    [string]$CephPath = 'E:\proxmox-ceph'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +20,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     $escapedNames = @($NodeNames | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ','
     $escapedVmPath = $VmPath.Replace("'", "''")
     $escapedCephPath = $CephPath.Replace("'", "''")
-    $elevatedCommand = "& '$escapedScript' -NodeNames @($escapedNames) -VmPath '$escapedVmPath' -CephPath '$escapedCephPath' -MergeTimeoutSeconds $MergeTimeoutSeconds"
+    $elevatedCommand = "& '$escapedScript' -NodeNames @($escapedNames) -VmPath '$escapedVmPath' -CephPath '$escapedCephPath'"
     if ($WhatIfPreference) {
         $elevatedCommand += ' -WhatIf'
     }
@@ -43,7 +40,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     return
 }
 
-foreach ($command in @('Get-VM', 'Get-VMHardDiskDrive', 'Get-VMSnapshot', 'Remove-VMSnapshot', 'Get-VHD', 'Stop-VM', 'Remove-VM')) {
+foreach ($command in @('Get-VM', 'Get-VMHardDiskDrive', 'Get-VMSnapshot', 'Get-VHD', 'Stop-VM', 'Remove-VM')) {
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
         throw "Hyper-V command '$command' is unavailable. Run this script on the Hyper-V host with the Hyper-V PowerShell module installed."
     }
@@ -124,6 +121,12 @@ foreach ($vm in $vms) {
             if ($diskOwners.ContainsKey($disk) -and $diskOwners[$disk] -ne $vm.Name) {
                 throw "Disk '$disk' is used by VM '$($vm.Name)' and cannot be deleted safely."
             }
+            # A disk file can already be gone after an interrupted earlier run;
+            # there is nothing left to protect or delete for it.
+            if (-not (Test-Path -LiteralPath $disk -PathType Leaf)) {
+                $disk = $null
+                continue
+            }
             $vhd = Get-VHD -Path $disk -ErrorAction Stop
             if ($vhd.ParentPath) {
                 if ($isTarget -and [System.IO.Path]::GetExtension($disk) -ne '.avhdx') {
@@ -147,7 +150,7 @@ Write-Host 'The following Hyper-V VMs and disk files will be permanently deleted
 foreach ($name in $names) {
     if ($targetVms.ContainsKey($name)) {
         Write-Host "  VM: $name"
-        Write-Host "    Checkpoints to remove: $($targetSnapshots[$name].Count)"
+        Write-Host "    Checkpoints to discard (not merged): $($targetSnapshots[$name].Count)"
     } else {
         Write-Host "  VM: $name (not present)"
     }
@@ -156,6 +159,11 @@ foreach ($name in $names) {
             Write-Host "    Disk: $path"
         } else {
             Write-Host "    Disk: $path (not present)"
+        }
+    }
+    if ($checkpointDisks.ContainsKey($name)) {
+        foreach ($path in $checkpointDisks[$name].Keys) {
+            Write-Host "    Checkpoint disk: $path"
         }
     }
 }
@@ -168,54 +176,53 @@ if ($PSCmdlet.ShouldProcess(($names -join ', '), 'Permanently remove these VMs, 
                 Write-Host "Turning off $name..."
                 Stop-VM -VM $vm -TurnOff -Force -ErrorAction Stop
             }
-            $snapshots = @(Get-VMSnapshot -VM $vm -ErrorAction Stop)
-            if ($snapshots.Count -gt 0) {
-                Write-Host "Removing checkpoints for $name; Hyper-V will merge their disks..."
-                Remove-VMSnapshot -VMSnapshot $snapshots -Confirm:$false -ErrorAction Stop
-            }
-            $mergeTimer = [Diagnostics.Stopwatch]::StartNew()
-            $nextProgress = 0
-            while ($true) {
-                $vm = Get-VM -Id $vm.Id -ErrorAction Stop
-                if ($vm.State -ne 'Off') {
-                    throw "VM '$name' is not off. Stop it and retry."
-                }
-                if (@(Get-VMSnapshot -VM $vm -ErrorAction Stop).Count -gt 0) {
-                    throw "VM '$name' still has checkpoints. Check Hyper-V and retry."
-                }
-                $pendingDisks = @()
-                foreach ($drive in @(Get-VMHardDiskDrive -VM $vm -ErrorAction Stop)) {
-                    if ([string]::IsNullOrWhiteSpace($drive.Path)) {
-                        throw "VM '$name' has a non-file disk attached. Detach it and retry."
-                    }
-                    $disk = [System.IO.Path]::GetFullPath($drive.Path)
-                    if ($targets[$name] -notcontains $disk) {
-                        if (-not $checkpointDisks[$name].ContainsKey($disk)) {
-                            throw "VM '$name' has an unexpected disk '$disk'. Check Hyper-V and retry."
-                        }
-                        $pendingDisks += $disk
-                    }
-                }
-                if ($pendingDisks.Count -eq 0) {
-                    break
-                }
-                if ($mergeTimer.Elapsed.TotalSeconds -ge $MergeTimeoutSeconds) {
-                    throw "Timed out after $MergeTimeoutSeconds seconds waiting for Hyper-V to merge disks for '$name': $($pendingDisks -join ', '). Check Hyper-V and retry; the VM and disks have not been deleted."
-                }
-                if ($mergeTimer.Elapsed.TotalSeconds -ge $nextProgress) {
-                    Write-Host "Waiting for Hyper-V to merge checkpoint disks for ${name}: $($pendingDisks -join ', ')"
-                    $nextProgress = $mergeTimer.Elapsed.TotalSeconds + 15
-                }
-                Start-Sleep -Seconds ([Math]::Min(5, [Math]::Max(1, [Math]::Ceiling($MergeTimeoutSeconds - $mergeTimer.Elapsed.TotalSeconds))))
-            }
-            Write-Host "Removing VM $name..."
-            Remove-VM -VM $vm -Force -ErrorAction Stop
         }
-        foreach ($path in $targets[$name]) {
+
+        # Delete the disk files BEFORE removing the VM. Removing a VM (or its
+        # checkpoints) makes Hyper-V merge every .avhdx into its parent disk, which
+        # is wasted time when the disks are deleted anyway. With the files gone,
+        # Hyper-V has nothing to merge and only drops the configuration.
+        # Checkpoint differencing disks first, then the base disks.
+        $diskFiles = @()
+        if ($checkpointDisks.ContainsKey($name)) {
+            $diskFiles += @($checkpointDisks[$name].Keys)
+        }
+        # Leftover checkpoint disks of this node in its own folders (e.g. from an
+        # interrupted earlier run, when the chain can no longer be followed).
+        foreach ($nodeDir in @((Join-Path $VmPath $name), (Join-Path $CephPath $name))) {
+            if (Test-Path -LiteralPath $nodeDir -PathType Container) {
+                $diskFiles += @(Get-ChildItem -LiteralPath $nodeDir -Filter "$name*.avhdx" -File | ForEach-Object { $_.FullName })
+            }
+        }
+        $diskFiles = @($diskFiles | Sort-Object -Unique)
+        $diskFiles += $targets[$name]
+        foreach ($path in $diskFiles) {
             if (Test-Path -LiteralPath $path -PathType Leaf -ErrorAction Stop) {
                 Write-Host "Deleting $path..."
-                Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+                # Right after a turn-off, the VM worker process can still hold the
+                # disk open for a few seconds; retry while the file is in use.
+                $deleteTimeoutSeconds = 60
+                $deleteTimer = [Diagnostics.Stopwatch]::StartNew()
+                while ($true) {
+                    try {
+                        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+                        break
+                    } catch [System.Management.Automation.ItemNotFoundException] {
+                        # Already gone (e.g. removed while a retry was pending): that's the goal.
+                        break
+                    } catch [System.IO.IOException] {
+                        if ($deleteTimer.Elapsed.TotalSeconds -ge $deleteTimeoutSeconds) {
+                            throw "Could not delete '$path' after $deleteTimeoutSeconds seconds; it is still in use: $($_.Exception.Message)"
+                        }
+                        Start-Sleep -Seconds 2
+                    }
+                }
             }
+        }
+
+        if ($targetVms.ContainsKey($name)) {
+            Write-Host "Removing VM $name..."
+            Remove-VM -VM $targetVms[$name] -Force -ErrorAction Stop
         }
     }
     Write-Host 'PVE node cleanup completed.'

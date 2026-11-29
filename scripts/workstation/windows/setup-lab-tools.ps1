@@ -21,7 +21,7 @@ Write-Host "========================================" -ForegroundColor DarkGray
 Write-Host ""
 
 # -- Load tool versions from versions.json -----------------------------------
-$versionsFile = Join-Path $PSScriptRoot "versions.json"
+$versionsFile = Join-Path $PSScriptRoot "..\versions.json"   # shared with linux/setup-lab-tools.sh
 $versions = Get-Content $versionsFile -ErrorAction Stop | ConvertFrom-Json
 Write-Ok "Loaded versions from versions.json"
 

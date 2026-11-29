@@ -1,6 +1,11 @@
 module "infra" {
   source = "../modules/infrastructure"
 
+  # OS of your WORKSTATION (the machine running Terraform): "windows" or "linux".
+  # Only picks how this machine trusts the lab CA (import-ca.ps1 / import-ca.sh) and cleans
+  # known_hosts on destroy. It is the same for the Hyper-V lab and bare-metal Proxmox.
+  host_os = "windows"
+
   # Network
   subnet          = "192.168.100.0/24"
   default_gateway = "192.168.100.1"
@@ -10,6 +15,9 @@ module "infra" {
   # Proxmox
   proxmox_host          = "prox.lab.local"
   proxmox_root_password = var.proxmox_root_password
+  # Each node can also set its Ceph disks; the defaults (/dev/sdb OSD, /dev/sdc WAL/DB)
+  # match the Hyper-V VMs. On real machines use stable paths from `ls -l /dev/disk/by-id/`:
+  #   { name = "pve-node-1", ip = "192.168.1.11", osd_disk = "/dev/disk/by-id/nvme-...", wal_db_disk = "/dev/disk/by-id/nvme-..." },
   pve_nodes = [
     { name = "pve-node-1", ip = "192.168.100.100" },
     { name = "pve-node-2", ip = "192.168.100.101" },
