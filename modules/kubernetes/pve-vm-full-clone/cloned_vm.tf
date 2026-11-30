@@ -11,4 +11,10 @@ resource "proxmox_cloned_vm" "cloned_vm" {
     source_vm_id = var.template_vm_id # Template VM ID
     full         = true               # Perform full clone (not linked)
   }
+
+  # node_name is only the initial placement; Proxmox HA (CRS) moves the
+  # VM afterwards, so don't let Terraform move/replace it back.
+  lifecycle {
+    ignore_changes = [node_name]
+  }
 }

@@ -28,4 +28,12 @@ locals {
   )
   # Encode as "host1=ip1,host2=ip2,..." for the install script argument.
   dns_records_arg = join(",", [for host, ip in local.dns_a_records : "${host}=${ip}"])
+
+  # Proxmox HA needs more than one node and storage every node can reach (Ceph).
+  ha_enabled = var.enable_ha && var.ceph_enabled && length(local.pve_nodes) > 1
+  # HA guests registered by this module ([*] gives an empty list when HA is off).
+  ha_resources = concat(
+    proxmox_haresource.dns_lxc[*].resource_id,
+    proxmox_haresource.harbor_lxc[*].resource_id,
+  )
 }

@@ -131,6 +131,12 @@ variable "proxmox_host" {
   type        = string
 }
 
+variable "enable_ha" {
+  description = "Put DNS, Harbor and the management and Argo CD VMs under Proxmox HA. Only takes effect with ceph_enabled and more than one node."
+  type        = bool
+  default     = true
+}
+
 variable "ceph_enabled" {
   description = "Enable Ceph installation and configuration"
   type        = bool

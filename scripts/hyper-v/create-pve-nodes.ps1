@@ -32,7 +32,7 @@ $vmProcessorCount = 16
 $vmMemory = 16GB
 $vmOSDiskSize = 64GB
 $vmCephDiskSize = 250GB
-$vmWalDbDiskSize = 48GB  # Disk for Ceph WAL + DB partitions
+$vmWalDbDiskSize = 44GB  # Disk for Ceph WAL + DB partitions
 $vmGeneration = 2 # Use 1 for Proxmox 9.2 installer compatibility on some Hyper-V hosts; set 2 to use UEFI Gen2
 
 # --- Check for Hyper-V Module ---

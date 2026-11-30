@@ -62,6 +62,12 @@ resource "proxmox_virtual_environment_container" "harbor_lxc" {
     }
   }
 
+  # node_name is only the initial placement; Proxmox HA (CRS) moves the
+  # container afterwards, so don't let Terraform move/replace it back.
+  lifecycle {
+    ignore_changes = [node_name]
+  }
+
   depends_on = [
     proxmox_virtual_environment_container.dns_lxc,
     terraform_data.dns_install

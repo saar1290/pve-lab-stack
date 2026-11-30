@@ -53,6 +53,12 @@ resource "proxmox_virtual_environment_container" "dns_lxc" {
       keys = [trimspace(local.proxmox_ssh_public_key)]
     }
   }
+
+  # node_name is only the initial placement; Proxmox HA (CRS) moves the
+  # container afterwards, so don't let Terraform move/replace it back.
+  lifecycle {
+    ignore_changes = [node_name]
+  }
 }
 
 # Install dnsmasq and write A records derived from infrastructure variables

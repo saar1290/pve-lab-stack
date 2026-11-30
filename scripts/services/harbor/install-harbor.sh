@@ -17,6 +17,13 @@ HARBOR_CERT="$DOCKER_CERTS_DIR/${HARBOR_HOSTNAME}.crt"
 HARBOR_KEY="$DOCKER_CERTS_DIR/${HARBOR_HOSTNAME}.key"
 HARBOR_CERT_DIR="${HARBOR_DATA}/certs"
 
+# The installer files come from download-harbor.sh (terraform_data.harbor_download).
+if [ ! -f "$HARBOR_TMPL" ] || [ ! -f "${HARBOR_INSTALLATION_DIR}/install.sh" ]; then
+  echo "Harbor installer not found in ${HARBOR_INSTALLATION_DIR} ❌"
+  echo "Re-run the download: terraform apply -replace module.infra.terraform_data.harbor_download"
+  exit 1
+fi
+
 # # Run Harbor installation script
 echo "Configuring Harbor installation 🛠️"
 cp $HARBOR_TMPL $HARBOR_CONFIG
@@ -37,4 +44,17 @@ echo "Installing Harbor 🏗️"
 sudo $HARBOR_INSTALLATION_DIR/prepare
 chmod +x $HARBOR_INSTALLATION_DIR/install.sh 
 sudo $HARBOR_INSTALLATION_DIR/install.sh --with-trivy
+
+# nginx resolves "core" only once, when it starts. If core restarts during
+# first boot (e.g. while the DB is still coming up) it can get a new IP, and
+# jobservice can take the old one, so nginx sends /api and /c to jobservice
+# (401 "Harbor-Secret"). Wait for core to be healthy, then restart nginx so it
+# looks up the current IP.
+echo "Waiting for harbor-core to be healthy ⌚"
+for i in $(seq 1 60); do
+  [ "$(sudo docker inspect -f '{{.State.Health.Status}}' harbor-core 2>/dev/null)" = "healthy" ] && break
+  sleep 5
+done
+echo "Restarting Harbor proxy so it resolves core's current IP 🔄"
+(cd $HARBOR_INSTALLATION_DIR && sudo docker compose restart proxy)
 echo "Harbor installation completed successfully ✅"

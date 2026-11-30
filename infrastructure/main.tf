@@ -26,6 +26,7 @@ module "infra" {
   pve_ssh_private_key_path = "~/.ssh/id_ed25519"
   pve_ssh_public_key_path  = "~/.ssh/id_ed25519.pub"
   region                   = "saar-lab" # This is the region for the Proxmox VE cluster also its name in the Proxmox VE cluster configuration
+  enable_ha = true # Enable Proxmox HA for the lab's long-lived guests
 
   # PKI
   ca_common_name           = "lab-ca"
@@ -49,7 +50,7 @@ module "infra" {
   dns_ip            = "192.168.100.53"
   dns_lxc_cpu_cores = 1
   dns_lxc_memory    = 256
-  dns_lxc_disk_size = 10
+  dns_lxc_disk_size = 3
 
   # A records to create in the DNSmasq LXC container.
   argocd_hostname      = "argocd.lab.local"
@@ -65,10 +66,10 @@ module "infra" {
   harbor_hostname              = "harbor.lab.local"
   lxc_ubuntu_canonical_name    = "resolute raccoon"
   lxc_ubuntu_canonical_version = "26.04"
-  harbor_version               = "v2.15.2"
-  harbor_lxc_cpu_cores         = 4
-  harbor_lxc_memory            = 6144
-  harbor_lxc_disk_size         = 100
+  harbor_version               = "v2.15.5" # https://github.com/goharbor/harbor/releases/latest
+  harbor_lxc_cpu_cores         = 2
+  harbor_lxc_memory            = 4096
+  harbor_lxc_disk_size         = 30
 
   # Harbor projects to create during the initial setup.
   harbor_projects = []
@@ -85,7 +86,7 @@ module "infra" {
   ]
 
   # Talos VM Templates Configuration
-  talos_version                 = "v1.14.1"
+  talos_version                 = "v1.14.7" # https://github.com/talos-systems/talos/releases/latest
   talos_control_plane_disk_size = "20"
   talos_worker_disk_size        = "20"
 }
