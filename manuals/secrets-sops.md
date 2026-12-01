@@ -34,7 +34,7 @@ No secret server to run: Git is the storage, and your **age private key** is the
 
 | | Where |
 |---|---|
-| Key file on Windows (private + public) | `%AppData%\sops\age\keys.txt` |
+| Key file on Windows (private + public) | `$env:APPDATA\sops\age\keys.txt` |
 | Key file on Linux | `~/.config/sops/age/keys.txt` |
 | Public key (`age1...`) | the `# public key:` line in that file |
 

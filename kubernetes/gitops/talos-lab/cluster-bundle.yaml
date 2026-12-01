@@ -162,11 +162,11 @@ spec:
       metadataSettings:
         providerIDInjection: true
       numCores: 4
-      memoryMiB: 4096
+      memoryMiB: 6144
       disks:
         bootVolume:
           disk: scsi0
-          sizeGb: 50
+          sizeGb: 15
       network:
         networkDevices:
           - bridge: vmbr0
@@ -190,11 +190,11 @@ spec:
       metadataSettings:
         providerIDInjection: true
       numCores: 4
-      memoryMiB: 4096
+      memoryMiB: 6144
       disks:
         bootVolume:
           disk: scsi0
-          sizeGb: 50
+          sizeGb: 20
       network:
         networkDevices:
           - bridge: vmbr0

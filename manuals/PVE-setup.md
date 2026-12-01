@@ -207,6 +207,15 @@ terraform -chdir=infrastructure output -raw proxmox_root_password
 terraform -chdir=infrastructure output -raw harbor_password
 ```
 
+If the `harbor_password` output is missing, for example after an apply that stopped partway, read the Harbor password straight from the state. It is the `new_admin_password` value under `triggers_replace`:
+
+```sh
+terraform -chdir=infrastructure state show module.infra.terraform_data.set_harbor_admin_password
+```
+
+> [!CAUTION]
+> This prints the password in plain text. Run it only in a private terminal, and don't paste the output into chats, tickets or logs.
+
 **➡️ Next:** [set up SOPS secrets](secrets-sops.md), then [Guide 2: Kubernetes](Talos-K8s-setup.md).
 
 ---

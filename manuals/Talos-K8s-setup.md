@@ -47,10 +47,23 @@ Argo CD reads your fork through a GitHub App, even if the repo is public.
 
 ## 🏢 A3 · Build the management cluster
 
+On Windows:
+
+```powershell
+cd kubernetes\packer\managment-cluster
+packer init .
+packer build -var-file .\variables.pkrvars.hcl -var-file ..\credentials.pkr.hcl .
+cd ..\..\..
+terraform -chdir=kubernetes/management-cluster/terraform init
+terraform -chdir=kubernetes/management-cluster/terraform apply
+```
+
+On Linux:
+
 ```sh
 cd kubernetes/packer/managment-cluster
 packer init .
-packer build -var-file=variables.pkrvars.hcl -var-file=../credentials.pkr.hcl .
+packer build -var-file ./variables.pkrvars.hcl -var-file ../credentials.pkr.hcl .
 cd ../../..
 terraform -chdir=kubernetes/management-cluster/terraform init
 terraform -chdir=kubernetes/management-cluster/terraform apply
@@ -84,10 +97,23 @@ kubectl --context kind-management get pods -A
 
 ## 🔁 A4 · Build the Argo CD cluster
 
+On Windows:
+
+```powershell
+cd kubernetes\packer\argocd-cluster
+packer init .
+packer build -var-file .\variables.pkrvars.hcl -var-file ..\credentials.pkr.hcl .
+cd ..\..\..
+terraform -chdir=kubernetes/argocd-cluster/terraform init
+terraform -chdir=kubernetes/argocd-cluster/terraform apply
+```
+
+On Linux:
+
 ```sh
 cd kubernetes/packer/argocd-cluster
 packer init .
-packer build -var-file=variables.pkrvars.hcl -var-file=../credentials.pkr.hcl .
+packer build -var-file ./variables.pkrvars.hcl -var-file ../credentials.pkr.hcl .
 cd ../../..
 terraform -chdir=kubernetes/argocd-cluster/terraform init
 terraform -chdir=kubernetes/argocd-cluster/terraform apply
