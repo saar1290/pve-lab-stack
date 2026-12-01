@@ -18,6 +18,6 @@ module "talos_cluster" {
   worker_vmtmpl_id   = 111
   worker_replicas    = 3
   worker_cores       = 4
-  worker_memory      = 4096 # 4GB
+  worker_memory      = 6144 # 6GB
   worker_disk_size   = 20
 }
