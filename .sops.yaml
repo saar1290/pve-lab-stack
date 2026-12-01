@@ -1,0 +1,4 @@
+creation_rules:
+  # [\\/] matches both separators: sops sees backslash paths on Windows.
+  - path_regex: kubernetes[\\/]gitops[\\/]secrets[\\/].*\.enc\.yaml$
+    age: age12wnk7u6x0fmsnlmdjapk366d5dgnqqdhr4gxmwlmtrpqu4ut9eksh4kt5g

@@ -1,0 +1,298 @@
+# ============================================================
+# Talos cluster on Proxmox via Cluster API (CAPMOX + CABPT/CACPPT) + kube-vip VIP
+# ============================================================
+# --- Top-level Cluster object ---
+# A reference name for the Talos cluster
+
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: talos-lab
+  namespace: talos-system
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks: ["10.244.0.0/16"]
+    services:
+      cidrBlocks: ["10.96.0.0/12"]
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: TalosControlPlane
+    name: talos-lab-cp
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: ProxmoxCluster
+    name: talos-lab
+---
+# --- Proxmox infrastructure for the cluster ---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxCluster
+metadata:
+  name: talos-lab
+  namespace: talos-system
+spec:
+  controlPlaneEndpoint:
+    host: "192.168.100.240" # the kube-vip IP, NOT a node IP
+    port: 6443
+  ipv4Config:
+    addresses:
+      - "192.168.100.210-192.168.100.230" # node IPs, separate from VIP
+    prefix: 24
+    gateway: 192.168.100.1
+  dnsServers: ["192.168.100.53"]
+  allowedNodes: ["pve-node-1","pve-node-2","pve-node-3"]
+  credentialsRef:
+    name: proxmox-credentials
+---
+# --- Control plane: kube-vip injected via config patch ---
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha3
+kind: TalosControlPlane
+metadata:
+  name: talos-lab-cp
+  namespace: talos-system
+spec:
+  version: v1.37.3
+  replicas: 3
+  infrastructureTemplate:
+    apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+    kind: ProxmoxMachineTemplate
+    name: talos-lab-cp
+    namespace: talos-system
+  controlPlaneConfig:
+    controlplane:
+      generateType: controlplane
+      talosVersion: v1.14.7
+      strategicPatches:
+        - |
+            machine:
+              install:
+                disk: /dev/sda
+        - | 
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            labels:
+              topology.kubernetes.io/region: saar-lab
+        - |
+            apiVersion: v1alpha1
+            kind: RegistryTLSConfig
+            name: harbor.lab.local
+            ca: |
+              -----BEGIN CERTIFICATE-----
+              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
+              -----END CERTIFICATE-----
+        - |
+            apiVersion: v1alpha1
+            kind: RegistryAuthConfig
+            name: harbor.lab.local
+            username: admin
+            password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"
+        - |
+            apiVersion: v1alpha1
+            kind: KubeletConfig
+            extraArgs:
+              cloud-provider: external
+        - |
+            apiVersion: v1alpha1
+            kind: KubeTalosAPIAccessConfig
+            allowedRoles:
+              - os:reader
+            allowedKubernetesNamespaces:
+              - kube-system
+        - |
+            cluster:
+              externalCloudProvider:
+                enabled: true
+                manifests:
+                  - https://raw.githubusercontent.com/siderolabs/talos-cloud-controller-manager/v1.14.0/docs/deploy/cloud-controller-manager.yml
+        - |
+            apiVersion: v1alpha1
+            kind: KubeFlannelCNIConfig
+            kubeNetworkPoliciesEnabled: true
+        - |
+            machine:
+              network:
+                interfaces:
+                  - interface: eth0
+                    dhcp: false
+                    vip:
+                      ip: "192.168.100.240" # same VIP as controlPlaneEndpoint above
+---
+# --- VM template/sizing for control plane node(s) ---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: talos-lab-cp
+  namespace: talos-system
+spec:
+  template:
+    spec:
+      sourceNode: pve-node-1
+      templateID: 110 # numeric VMID of the Talos VM template
+      checks:
+        skipCloudInitStatus: true
+      metadataSettings:
+        providerIDInjection: true
+      numCores: 4
+      memoryMiB: 4096
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: 50
+      network:
+        networkDevices:
+          - bridge: vmbr0
+            model: virtio
+            name: net0
+            defaultIPv4: true
+---
+# --- VM template/sizing for worker nodes ---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: talos-lab-worker
+  namespace: talos-system
+spec:
+  template:
+    spec:
+      sourceNode: pve-node-1
+      templateID: 111 # numeric VMID of the Talos VM template
+      checks:
+        skipCloudInitStatus: true
+      metadataSettings:
+        providerIDInjection: true
+      numCores: 4
+      memoryMiB: 4096
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: 50
+      network:
+        networkDevices:
+          - bridge: vmbr0
+            model: virtio
+            name: net0
+            defaultIPv4: true
+---
+# --- Talos bootstrap config for workers ---
+apiVersion: bootstrap.cluster.x-k8s.io/v1alpha3
+kind: TalosConfigTemplate
+metadata:
+  name: talos-lab-worker
+  namespace: talos-system
+spec:
+  template:
+    spec:
+      generateType: worker
+      talosVersion: v1.14.7
+      strategicPatches:
+        - |
+            machine:
+              install:
+                disk: /dev/sda
+        - | 
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            labels:
+              topology.kubernetes.io/region: saar-lab
+        - |
+            apiVersion: v1alpha1
+            kind: RegistryTLSConfig
+            name: harbor.lab.local
+            ca: |
+              -----BEGIN CERTIFICATE-----
+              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
+              -----END CERTIFICATE-----
+        - |
+            apiVersion: v1alpha1
+            kind: RegistryAuthConfig
+            name: harbor.lab.local
+            username: admin
+            password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"
+        - |
+            apiVersion: v1alpha1
+            kind: KubeletConfig
+            extraArgs:
+              cloud-provider: external
+---
+# --- Worker node pool ---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: talos-lab-worker
+  namespace: talos-system
+spec:
+  clusterName: talos-lab
+  replicas: 3
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      clusterName: talos-lab
+      version: v1.37.3
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: TalosConfigTemplate
+          name: talos-lab-worker
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: ProxmoxMachineTemplate
+        name: talos-lab-worker
