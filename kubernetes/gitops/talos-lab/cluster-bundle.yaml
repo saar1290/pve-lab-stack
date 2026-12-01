@@ -166,7 +166,7 @@ spec:
       disks:
         bootVolume:
           disk: scsi0
-          sizeGb: 15
+          sizeGb: 20
       network:
         networkDevices:
           - bridge: vmbr0
