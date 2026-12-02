@@ -41,8 +41,6 @@ spec:
     gateway: ${gateway}
   dnsServers: ${jsonencode(dns_servers)}
   allowedNodes: ${jsonencode(pve_nodes)}
-  credentialsRef:
-    name: proxmox-credentials
 ---
 # --- Control plane: kube-vip injected via config patch ---
 apiVersion: controlplane.cluster.x-k8s.io/v1alpha3

@@ -201,13 +201,12 @@ autoinstall:
 
           # Ensuring scheduler is up and running
           while ! kubectl get po kube-scheduler-management-control-plane -n kube-system -o custom-columns="READY:status.containerStatuses[*].ready" | grep -v READY &>/dev/null; do echo "Waiting for scheduler to be ready..."; sleep 5; done
-          echo "scheduler is ready."
+          echo "scheduler is ready."       
 
           # Creating the clusterctl configuration directory and file
           mkdir -p /home/ubuntu/.cluster-api
           echo "${clusterctl_config}" | base64 -d > /home/ubuntu/.cluster-api/clusterctl.yaml
           chmod 644 /home/ubuntu/.cluster-api/clusterctl.yaml
-          
           # Creating talos namespace and capmox credentials secret
           kubectl create namespace talos-system
           echo "${capmox_credentials}" | base64 -d > /home/ubuntu/.cluster-api/credentials.yaml
