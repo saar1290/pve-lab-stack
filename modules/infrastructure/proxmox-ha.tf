@@ -18,6 +18,10 @@ resource "proxmox_cluster_options" "ha" {
   crs_ha_rebalance_on_start = true     # Re-check placement when a guest starts
   crs_ha_auto_rebalance     = true     # PVE 9.2+: migrate HA guests when nodes become unbalanced
 
+  # Proxmox always returns the cluster's keyboard layout. Without it here the
+  # provider fails with "inconsistent result after apply" (.keyboard null -> "en-us").
+  keyboard = "en-us"
+
   depends_on = [
     terraform_data.create_cluster,
     terraform_data.join_node_2,

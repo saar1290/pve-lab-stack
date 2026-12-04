@@ -1,28 +1,62 @@
+# Cluster API templates are immutable. Each one is rendered on its own and named
+# after a hash of its content: a change produces a new name, and CAPI rolls the
+# machines onto the new template instead of the webhook rejecting the edit.
+locals {
+  cp_machine_spec = templatefile("${path.module}/cp-machine-spec.yaml.tpl", {
+    pve_source_node = local.pve_source_node
+    cp_vmtmpl_id    = var.cp_vmtmpl_id
+    cp_datastore    = var.cp_datastore
+    cp_cores        = var.cp_cores
+    cp_memory       = var.cp_memory
+    cp_disk_size    = var.cp_disk_size
+  })
+
+  worker_machine_spec = templatefile("${path.module}/worker-machine-spec.yaml.tpl", {
+    pve_source_node  = local.pve_source_node
+    worker_vmtmpl_id = var.worker_vmtmpl_id
+    worker_cores     = var.worker_cores
+    worker_memory    = var.worker_memory
+    worker_disk_size = var.worker_disk_size
+  })
+
+  worker_config_spec = templatefile("${path.module}/worker-config-spec.yaml.tpl", {
+    talos_version   = var.talos_version
+    region          = local.region
+    harbor_hostname = local.harbor_hostname
+    ca_certificate  = local.ca_certificate
+  })
+
+  cp_machine_tmpl_name     = "${var.cluster_name}-cp-${substr(sha256(local.cp_machine_spec), 0, 8)}"
+  worker_machine_tmpl_name = "${var.cluster_name}-worker-${substr(sha256(local.worker_machine_spec), 0, 8)}"
+  # The Harbor password is filled in by Argo CD Vault Plugin at sync time, so it
+  # isn't in the rendered text: hash it in too, or a new password would hit the
+  # immutable template again. nonsensitive() is safe here: only 8 hex characters
+  # of the hash leave Terraform, and the password can't be recovered from them.
+  worker_config_tmpl_name = "${var.cluster_name}-worker-${nonsensitive(substr(sha256("${local.worker_config_spec}${local.harbor_password}"), 0, 8))}"
+}
+
 resource "local_file" "cluster_bundle" {
   content = templatefile("${path.module}/cluster-bundle.yaml.tpl", {
-    cluster_name       = var.cluster_name
-    gateway            = local.gateway
-    dns_servers        = var.dns_servers
-    pve_nodes          = local.pve_nodes
-    pve_source_node    = local.pve_source_node
-    api_server_address = var.api_server_address
-    harbor_hostname    = local.harbor_hostname
-    kubernetes_version = var.kubernetes_version
-    talos_version      = var.talos_version
-    vip_range          = var.vip_range
-    vip_prefix         = var.vip_prefix
-    ca_certificate     = local.ca_certificate
-    cp_replicas        = var.cp_replicas
-    cp_cores           = var.cp_cores
-    cp_memory          = var.cp_memory
-    cp_disk_size       = var.cp_disk_size
-    cp_vmtmpl_id       = var.cp_vmtmpl_id
-    worker_vmtmpl_id   = var.worker_vmtmpl_id
-    worker_replicas    = var.worker_replicas
-    worker_cores       = var.worker_cores
-    worker_memory      = var.worker_memory
-    worker_disk_size   = var.worker_disk_size
-    region             = local.region
+    cluster_name             = var.cluster_name
+    gateway                  = local.gateway
+    dns_servers              = var.dns_servers
+    pve_nodes                = local.pve_nodes
+    api_server_address       = var.api_server_address
+    harbor_hostname          = local.harbor_hostname
+    kubernetes_version       = var.kubernetes_version
+    talos_version            = var.talos_version
+    vip_range                = var.vip_range
+    vip_prefix               = var.vip_prefix
+    ca_certificate           = local.ca_certificate
+    cp_replicas              = var.cp_replicas
+    worker_replicas          = var.worker_replicas
+    region                   = local.region
+    cp_machine_spec          = local.cp_machine_spec
+    worker_machine_spec      = local.worker_machine_spec
+    worker_config_spec       = local.worker_config_spec
+    cp_machine_tmpl_name     = local.cp_machine_tmpl_name
+    worker_machine_tmpl_name = local.worker_machine_tmpl_name
+    worker_config_tmpl_name  = local.worker_config_tmpl_name
   })
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/cluster-bundle.yaml"
 }

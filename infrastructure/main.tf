@@ -41,8 +41,8 @@ module "infra" {
 
   # Ceph
   ceph_enabled            = true
-  image_datastore         = "shared-fs"
-  vm_datastore            = "k8s-storage"
+  image_datastore         = "shared-fs" # CephFS storage for ISOs, templates, and other image files
+  vm_datastore            = "k8s-storage" # RBD-backed storage for VMs
   ceph_wal_partition_size = "4GiB"  # The size of the Ceph Write-Ahead Log (WAL) partition. This partition is used to store the WAL for Ceph OSDs, which helps improve write performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
   ceph_db_partition_size  = "36GiB" # The size of the Ceph Database (DB) partition. This partition is used to store the metadata for Ceph OSDs, which helps improve read performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
 

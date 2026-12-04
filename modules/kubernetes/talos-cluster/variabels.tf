@@ -48,6 +48,12 @@ variable "cp_disk_size" {
   description = "The disk size (in GB) for the control plane nodes"
 }
 
+variable "cp_datastore" {
+  type        = string
+  default     = "local-lvm"
+  description = "Proxmox storage for the control plane disks. Local storage keeps etcd's disk writes off Ceph (etcd already keeps its own copies). Must exist on every node in allowedNodes."
+}
+
 variable "cp_vmtmpl_id" {
   type        = number
   description = "The ID of the VM template for the control plane nodes"

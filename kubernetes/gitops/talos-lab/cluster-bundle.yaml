@@ -54,7 +54,7 @@ spec:
   infrastructureTemplate:
     apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
     kind: ProxmoxMachineTemplate
-    name: talos-lab-cp
+    name: talos-lab-cp-1c80a895
     namespace: talos-system
   controlPlaneConfig:
     controlplane:
@@ -144,11 +144,14 @@ spec:
                     vip:
                       ip: "192.168.100.240" # same VIP as controlPlaneEndpoint above
 ---
+# The three templates below are immutable in Cluster API. Their names end in a
+# hash of their content, so any change creates a new template under a new name
+# and CAPI rolls the machines onto it. The specs live in *-spec.yaml.tpl.
 # --- VM template/sizing for control plane node(s) ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
 kind: ProxmoxMachineTemplate
 metadata:
-  name: talos-lab-cp
+  name: talos-lab-cp-1c80a895
   namespace: talos-system
 spec:
   template:
@@ -156,7 +159,7 @@ spec:
       sourceNode: pve-node-1
       templateID: 110 # numeric VMID of the Talos VM template
       # Full clone onto local storage: etcd's disk writes stay off Ceph.
-      # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck below.
+      # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
       full: true
       storage: local-lvm
       checks:
@@ -175,12 +178,13 @@ spec:
             model: virtio
             name: net0
             defaultIPv4: true
+  
 ---
 # --- VM template/sizing for worker nodes ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
 kind: ProxmoxMachineTemplate
 metadata:
-  name: talos-lab-worker
+  name: talos-lab-worker-fde20dab
   namespace: talos-system
 spec:
   template:
@@ -203,12 +207,13 @@ spec:
             model: virtio
             name: net0
             defaultIPv4: true
+  
 ---
 # --- Talos bootstrap config for workers ---
 apiVersion: bootstrap.cluster.x-k8s.io/v1alpha3
 kind: TalosConfigTemplate
 metadata:
-  name: talos-lab-worker
+  name: talos-lab-worker-0cd65127
   namespace: talos-system
 spec:
   template:
@@ -220,7 +225,7 @@ spec:
             machine:
               install:
                 disk: /dev/sda
-        - | 
+        - |
             apiVersion: v1alpha1
             kind: KubeNodeConfig
             labels:
@@ -273,6 +278,7 @@ spec:
             kind: KubeletConfig
             extraArgs:
               cloud-provider: external
+  
 ---
 # --- Worker node pool ---
 apiVersion: cluster.x-k8s.io/v1beta2
@@ -293,11 +299,11 @@ spec:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
           kind: TalosConfigTemplate
-          name: talos-lab-worker
+          name: talos-lab-worker-0cd65127
       infrastructureRef:
         apiGroup: infrastructure.cluster.x-k8s.io
         kind: ProxmoxMachineTemplate
-        name: talos-lab-worker
+        name: talos-lab-worker-fde20dab
 ---
 # --- Replace machines whose node is gone (e.g. a PVE node died) ---
 # Control plane: TalosControlPlane removes the dead etcd member and creates a

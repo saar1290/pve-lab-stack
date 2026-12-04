@@ -216,6 +216,7 @@ autoinstall:
           sed -i "s#proxmox_api_url#$proxmox_api_url#g" /home/ubuntu/.cluster-api/credentials.yaml
           sed -i "s#token_value#$token_value#g" /home/ubuntu/.cluster-api/credentials.yaml
           sed -i "s#secret_value#$secret_value#g" /home/ubuntu/.cluster-api/credentials.yaml
+          kubectl create ns capmox-system
           kubectl apply -f /home/ubuntu/.cluster-api/credentials.yaml
 
           # Provisioning CAPI and Cluster API components

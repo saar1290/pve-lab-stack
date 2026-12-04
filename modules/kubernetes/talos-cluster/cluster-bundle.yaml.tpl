@@ -54,7 +54,7 @@ spec:
   infrastructureTemplate:
     apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
     kind: ProxmoxMachineTemplate
-    name: ${cluster_name}-cp
+    name: ${cp_machine_tmpl_name}
     namespace: talos-system
   controlPlaneConfig:
     controlplane:
@@ -113,100 +113,35 @@ spec:
                     vip:
                       ip: "${api_server_address}" # same VIP as controlPlaneEndpoint above
 ---
+# The three templates below are immutable in Cluster API. Their names end in a
+# hash of their content, so any change creates a new template under a new name
+# and CAPI rolls the machines onto it. The specs live in *-spec.yaml.tpl.
 # --- VM template/sizing for control plane node(s) ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
 kind: ProxmoxMachineTemplate
 metadata:
-  name: ${cluster_name}-cp
+  name: ${cp_machine_tmpl_name}
   namespace: talos-system
 spec:
-  template:
-    spec:
-      sourceNode: ${pve_source_node}
-      templateID: ${cp_vmtmpl_id} # numeric VMID of the Talos VM template
-      checks:
-        skipCloudInitStatus: true
-      metadataSettings:
-        providerIDInjection: true
-      numCores: ${cp_cores}
-      memoryMiB: ${cp_memory}
-      disks:
-        bootVolume:
-          disk: scsi0
-          sizeGb: ${cp_disk_size}
-      network:
-        networkDevices:
-          - bridge: vmbr0
-            model: virtio
-            name: net0
-            defaultIPv4: true
+  ${indent(2, cp_machine_spec)}
 ---
 # --- VM template/sizing for worker nodes ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
 kind: ProxmoxMachineTemplate
 metadata:
-  name: ${cluster_name}-worker
+  name: ${worker_machine_tmpl_name}
   namespace: talos-system
 spec:
-  template:
-    spec:
-      sourceNode: ${pve_source_node}
-      templateID: ${worker_vmtmpl_id} # numeric VMID of the Talos VM template
-      checks:
-        skipCloudInitStatus: true
-      metadataSettings:
-        providerIDInjection: true
-      numCores: ${worker_cores}
-      memoryMiB: ${worker_memory}
-      disks:
-        bootVolume:
-          disk: scsi0
-          sizeGb: ${worker_disk_size}
-      network:
-        networkDevices:
-          - bridge: vmbr0
-            model: virtio
-            name: net0
-            defaultIPv4: true
+  ${indent(2, worker_machine_spec)}
 ---
 # --- Talos bootstrap config for workers ---
 apiVersion: bootstrap.cluster.x-k8s.io/v1alpha3
 kind: TalosConfigTemplate
 metadata:
-  name: ${cluster_name}-worker
+  name: ${worker_config_tmpl_name}
   namespace: talos-system
 spec:
-  template:
-    spec:
-      generateType: worker
-      talosVersion: ${talos_version}
-      strategicPatches:
-        - |
-            machine:
-              install:
-                disk: /dev/sda
-        - | 
-            apiVersion: v1alpha1
-            kind: KubeNodeConfig
-            labels:
-              topology.kubernetes.io/region: ${region}
-        - |
-            apiVersion: v1alpha1
-            kind: RegistryTLSConfig
-            name: ${harbor_hostname}
-            ca: |
-              ${indent(14, trimspace(ca_certificate))}
-        - |
-            apiVersion: v1alpha1
-            kind: RegistryAuthConfig
-            name: ${harbor_hostname}
-            username: admin
-            password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"
-        - |
-            apiVersion: v1alpha1
-            kind: KubeletConfig
-            extraArgs:
-              cloud-provider: external
+  ${indent(2, worker_config_spec)}
 ---
 # --- Worker node pool ---
 apiVersion: cluster.x-k8s.io/v1beta2
@@ -227,8 +162,57 @@ spec:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
           kind: TalosConfigTemplate
-          name: ${cluster_name}-worker
+          name: ${worker_config_tmpl_name}
       infrastructureRef:
         apiGroup: infrastructure.cluster.x-k8s.io
         kind: ProxmoxMachineTemplate
-        name: ${cluster_name}-worker
+        name: ${worker_machine_tmpl_name}
+---
+# --- Replace machines whose node is gone (e.g. a PVE node died) ---
+# Control plane: TalosControlPlane removes the dead etcd member and creates a
+# new node elsewhere. It only remediates while etcd still has quorum.
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  name: ${cluster_name}-cp
+  namespace: talos-system
+spec:
+  clusterName: ${cluster_name}
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/control-plane: ""
+  checks:
+    nodeStartupTimeoutSeconds: 1200
+    unhealthyNodeConditions:
+      - type: Ready
+        status: Unknown
+        timeoutSeconds: 300
+      - type: Ready
+        status: "False"
+        timeoutSeconds: 300
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 1 # never remediate more than one CP node at a time
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  name: ${cluster_name}-worker
+  namespace: talos-system
+spec:
+  clusterName: ${cluster_name}
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/deployment-name: ${cluster_name}-worker
+  checks:
+    nodeStartupTimeoutSeconds: 1200
+    unhealthyNodeConditions:
+      - type: Ready
+        status: Unknown
+        timeoutSeconds: 300
+      - type: Ready
+        status: "False"
+        timeoutSeconds: 300
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 40%

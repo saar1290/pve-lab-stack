@@ -29,7 +29,7 @@ $portForwards = @(
 
 # --- VM Configuration ---
 $vmProcessorCount = 16
-$vmMemory = 16GB
+$vmMemory = 18GB
 $vmOSDiskSize = 64GB
 $vmCephDiskSize = 250GB
 $vmWalDbDiskSize = 44GB  # Disk for Ceph WAL + DB partitions
@@ -145,7 +145,17 @@ netsh interface portproxy show v4tov4
     } else {
         Write-Host "Dynamic Memory is already disabled. Skipping." -ForegroundColor Yellow
     }
-    
+
+    # Disable checkpoints (manual and automatic). A checkpoint turns every disk
+    # into a differencing .avhdx chain, which slows Ceph and etcd writes.
+    $vmInfo = Get-VM -Name $vmName
+    if ($vmInfo.CheckpointType -ne 'Disabled' -or $vmInfo.AutomaticCheckpointsEnabled) {
+        Write-Host "Disabling checkpoints..." -ForegroundColor Gray
+        Set-VM -Name $vmName -CheckpointType Disabled -AutomaticCheckpointsEnabled $false
+    } else {
+        Write-Host "Checkpoints are already disabled. Skipping." -ForegroundColor Yellow
+    }
+
     # 2. Set Processor Count
     $vmProc = Get-VMProcessor -VMName $vmName
     if ($vmProc.Count -ne $vmProcessorCount) {
@@ -175,7 +185,7 @@ netsh interface portproxy show v4tov4
     if (-not $existingOsDisk) {
         if (-not (Test-Path $osDiskPath)) {
             Write-Host "Creating and attaching OS disk..." -ForegroundColor Gray
-            New-VHD -Path $osDiskPath -SizeBytes $vmOSDiskSize
+            New-VHD -Path $osDiskPath -SizeBytes $vmOSDiskSize -Dynamic
         } else {
             Write-Host "Attaching existing OS disk..." -ForegroundColor Gray
         }
@@ -193,7 +203,7 @@ netsh interface portproxy show v4tov4
     if (-not $existingCephDisk) {
         if (-not (Test-Path $cephDiskPath)) {
             Write-Host "Creating and attaching Ceph disk..." -ForegroundColor Gray
-            New-VHD -Path $cephDiskPath -SizeBytes $vmCephDiskSize 
+            New-VHD -Path $cephDiskPath -SizeBytes $vmCephDiskSize -Dynamic
         } else {
             Write-Host "Attaching existing Ceph disk..." -ForegroundColor Gray
         }
@@ -207,7 +217,7 @@ netsh interface portproxy show v4tov4
     if (-not $existingWalDbDisk) {
         if (-not (Test-Path $walDbDiskPath)) {
             Write-Host "Creating and attaching WAL/DB disk..." -ForegroundColor Gray
-            New-VHD -Path $walDbDiskPath -SizeBytes $vmWalDbDiskSize
+            New-VHD -Path $walDbDiskPath -SizeBytes $vmWalDbDiskSize -Dynamic
         } else {
             Write-Host "Attaching existing WAL/DB disk..." -ForegroundColor Gray
         }
