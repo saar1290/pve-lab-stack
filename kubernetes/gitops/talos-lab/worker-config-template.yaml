@@ -1,0 +1,70 @@
+# --- Talos bootstrap config for workers ---
+apiVersion: bootstrap.cluster.x-k8s.io/v1alpha3
+kind: TalosConfigTemplate
+metadata:
+  name: talos-lab-worker-0cd65127
+  namespace: talos-system
+spec:
+  template:
+    spec:
+      generateType: worker
+      talosVersion: v1.14.7
+      strategicPatches:
+        - |
+            machine:
+              install:
+                disk: /dev/sda
+        - |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            labels:
+              topology.kubernetes.io/region: saar-lab
+        - |
+            apiVersion: v1alpha1
+            kind: RegistryTLSConfig
+            name: harbor.lab.local
+            ca: |
+              -----BEGIN CERTIFICATE-----
+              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
+              -----END CERTIFICATE-----
+        - |
+            apiVersion: v1alpha1
+            kind: RegistryAuthConfig
+            name: harbor.lab.local
+            username: admin
+            password: "<path:../secrets/talos-lab.enc.yaml#harbor_password>"
+        - |
+            apiVersion: v1alpha1
+            kind: KubeletConfig
+            extraArgs:
+              cloud-provider: external
+  

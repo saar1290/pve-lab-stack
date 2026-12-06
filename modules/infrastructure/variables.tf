@@ -292,6 +292,12 @@ variable "talos_version" {
   type        = string
 }
 
+variable "cp_datastore" {
+  type        = string
+  default     = "local-lvm"
+  description = "Proxmox storage for the control plane disks. Local storage keeps etcd's disk writes off Ceph (etcd already keeps its own copies). Must exist on every node in allowedNodes."
+}
+
 variable "talos_control_plane_disk_size" {
   description = "The disk size (in GB) for the Talos control plane nodes"
   type        = number

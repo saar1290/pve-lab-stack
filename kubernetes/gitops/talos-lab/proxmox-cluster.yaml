@@ -1,0 +1,16 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxCluster
+metadata:
+  name: talos-lab
+  namespace: talos-system
+spec:
+  controlPlaneEndpoint:
+    host: "192.168.100.240" # the kube-vip IP, NOT a node IP
+    port: 6443
+  ipv4Config:
+    addresses:
+      - "192.168.100.210-192.168.100.230" # node IPs, separate from VIP
+    prefix: 24
+    gateway: 192.168.100.1
+  dnsServers: ["192.168.100.53"]
+  allowedNodes: ["pve-node-1","pve-node-2","pve-node-3"]

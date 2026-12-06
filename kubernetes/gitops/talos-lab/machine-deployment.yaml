@@ -1,0 +1,24 @@
+# --- Worker node pool ---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: talos-lab-worker
+  namespace: talos-system
+spec:
+  clusterName: talos-lab
+  replicas: 3
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      clusterName: talos-lab
+      version: v1.37.3
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: TalosConfigTemplate
+          name: talos-lab-worker-0cd65127
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: ProxmoxMachineTemplate
+        name: talos-lab-worker-b8f25676

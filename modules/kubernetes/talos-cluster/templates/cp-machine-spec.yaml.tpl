@@ -5,17 +5,17 @@ template:
     # Full clone onto local storage: etcd's disk writes stay off Ceph.
     # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
     full: true
-    storage: ${cp_datastore}
+    storage: ${datastore}
     checks:
       skipCloudInitStatus: true
     metadataSettings:
       providerIDInjection: true
-    numCores: ${cp_cores}
-    memoryMiB: ${cp_memory}
+    numCores: ${cores}
+    memoryMiB: ${memory}
     disks:
       bootVolume:
         disk: scsi0
-        sizeGb: ${cp_disk_size}
+        sizeGb: ${disk_size}
     network:
       networkDevices:
         - bridge: vmbr0

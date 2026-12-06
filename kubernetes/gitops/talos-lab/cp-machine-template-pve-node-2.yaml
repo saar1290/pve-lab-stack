@@ -1,0 +1,34 @@
+# The three templates below are immutable in Cluster API. Their names end in a
+# hash of their content, so any change creates a new template under a new name
+# and CAPI rolls the machines onto it. The specs live in *-spec.yaml.tpl.
+# --- VM template/sizing for control plane node(s) ---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: talos-lab-cp-806904ad
+  namespace: talos-system
+spec:
+  template:
+    spec:
+      sourceNode: pve-node-3
+      templateID: 112 # numeric VMID of the Talos VM template
+      # Full clone onto local storage: etcd's disk writes stay off Ceph.
+      # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
+      full: true
+      storage: local-lvm
+      checks:
+        skipCloudInitStatus: true
+      metadataSettings:
+        providerIDInjection: true
+      numCores: 4
+      memoryMiB: 4096
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: 20
+      network:
+        networkDevices:
+          - bridge: vmbr0
+            model: virtio
+            name: net0
+            defaultIPv4: true

@@ -28,60 +28,24 @@ variable "talos_version" {
   description = "The version of Talos to deploy in the Kubernetes cluster"
 }
 
-variable "cp_replicas" {
-  type        = number
-  description = "The number of control plane node replicas"
+variable "control_plane" {
+  type        = object({
+    cores     = number
+    memory    = number
+    disk_size = number
+    datastore = string
+    replicas  = number
+  })
 }
 
-variable "cp_cores" {
-  type        = number
-  description = "The number of CPU cores for the control plane nodes"
-}
-
-variable "cp_memory" {
-  type        = number
-  description = "The amount of memory (in MB) for the control plane nodes"
-}
-
-variable "cp_disk_size" {
-  type        = number
-  description = "The disk size (in GB) for the control plane nodes"
-}
-
-variable "cp_datastore" {
-  type        = string
-  default     = "local-lvm"
-  description = "Proxmox storage for the control plane disks. Local storage keeps etcd's disk writes off Ceph (etcd already keeps its own copies). Must exist on every node in allowedNodes."
-}
-
-variable "cp_vmtmpl_id" {
-  type        = number
-  description = "The ID of the VM template for the control plane nodes"
-}
-
-variable "worker_replicas" {
-  type        = number
-  description = "The number of worker node replicas"
-}
-
-variable "worker_cores" {
-  type        = number
-  description = "The number of CPU cores for the worker nodes"
-}
-
-variable "worker_memory" {
-  type        = number
-  description = "The amount of memory (in MB) for the worker nodes"
-}
-
-variable "worker_disk_size" {
-  type        = number
-  description = "The disk size (in GB) for the worker nodes"
-}
-
-variable "worker_vmtmpl_id" {
-  type        = number
-  description = "The ID of the VM template for the worker nodes"
+variable "worker" {
+  type        = object({
+    cores     = number
+    memory    = number
+    disk_size = number
+    replicas  = number
+    vmtmpl_id = number
+  })
 }
 
 variable "github_username" {
