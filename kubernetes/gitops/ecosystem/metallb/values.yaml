@@ -1,0 +1,10 @@
+controller:
+  image:
+    repository: "harbor.lab.local/quay-proxy/metallb/controller"
+
+speaker:
+  image:
+    repository: "harbor.lab.local/quay-proxy/metallb/speaker"
+
+networkpolicies:
+  enabled: true
