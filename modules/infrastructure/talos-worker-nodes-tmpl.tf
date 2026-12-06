@@ -1,6 +1,6 @@
 resource "proxmox_virtual_environment_vm" "talos_worker_vm_template" {
   name        = "talos-worker-template"
-  vm_id       = 114
+  vm_id       = var.worker_vm_id
   description = "Managed by Terraform"
   node_name   = local.pve_nodes[0]
   tags        = ["terraform", "talos-${var.talos_version}", "worker", "kubernetes"]

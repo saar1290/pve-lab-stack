@@ -26,7 +26,7 @@ module "infra" {
   pve_ssh_private_key_path = "~/.ssh/id_ed25519"
   pve_ssh_public_key_path  = "~/.ssh/id_ed25519.pub"
   region                   = "saar-lab" # This is the region for the Proxmox VE cluster also its name in the Proxmox VE cluster configuration
-  enable_ha = true # Enable Proxmox HA for the lab's long-lived guests
+  enable_ha                = true       # Enable Proxmox HA for the lab's long-lived guests
 
   # PKI
   ca_common_name           = "lab-ca"
@@ -41,10 +41,10 @@ module "infra" {
 
   # Ceph
   ceph_enabled            = true
-  image_datastore         = "shared-fs" # CephFS storage for ISOs, templates, and other image files
+  image_datastore         = "shared-fs"   # CephFS storage for ISOs, templates, and other image files
   vm_datastore            = "k8s-storage" # RBD-backed storage for VMs
-  ceph_wal_partition_size = "4GiB"  # The size of the Ceph Write-Ahead Log (WAL) partition. This partition is used to store the WAL for Ceph OSDs, which helps improve write performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
-  ceph_db_partition_size  = "36GiB" # The size of the Ceph Database (DB) partition. This partition is used to store the metadata for Ceph OSDs, which helps improve read performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
+  ceph_wal_partition_size = "4GiB"        # The size of the Ceph Write-Ahead Log (WAL) partition. This partition is used to store the WAL for Ceph OSDs, which helps improve write performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
+  ceph_db_partition_size  = "36GiB"       # The size of the Ceph Database (DB) partition. This partition is used to store the metadata for Ceph OSDs, which helps improve read performance and data integrity. The size can be adjusted based on the expected workload and performance requirements of the Ceph cluster.
 
   # dnsmasq LXC container for internal name resolution
   dns_ip            = "192.168.100.53"
@@ -88,5 +88,7 @@ module "infra" {
   # Talos VM Templates Configuration
   talos_version                 = "v1.14.7" # https://github.com/talos-systems/talos/releases/latest
   talos_control_plane_disk_size = "20"
+  cp_vm_id                      = 110
   talos_worker_disk_size        = "20"
+  worker_vm_id                  = 111
 }

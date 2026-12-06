@@ -2,22 +2,21 @@
 # after a hash of its content: a change produces a new name, and CAPI rolls the
 # machines onto the new template instead of the webhook rejecting the edit.
 locals {
-  cp_machine_spec = [for i, node in local.pve_nodes : templatefile("${path.module}/templates/cp-machine-spec.yaml.tpl", {
-    cores        = var.control_plane.cores
-    memory       = var.control_plane.memory
-    datastore    = var.control_plane.datastore
-    disk_size    = var.control_plane.disk_size
-    pve_source_node = node
-    cp_vmtmpl_id = 110 + i
-  })]
+  cp_machine_spec = templatefile("${path.module}/templates/cp-machine-spec.yaml.tpl", {
+    cores           = var.control_plane.cores
+    memory          = var.control_plane.memory
+    datastore       = var.control_plane.datastore
+    disk_size       = var.control_plane.disk_size
+    pve_source_node = local.pve_source_node
+    cp_vmtmpl_id    = var.control_plane.vmtmpl_id
+  })
 
   worker_machine_spec = templatefile("${path.module}/templates/worker-machine-spec.yaml.tpl", {
-    cores     = var.worker.cores
-    memory    = var.worker.memory
-    disk_size = var.worker.disk_size
-    pve_source_node  = local.pve_source_node
-    vmtmpl_id = var.worker.vmtmpl_id
-    replicas  = var.worker.replicas
+    cores           = var.worker.cores
+    memory          = var.worker.memory
+    disk_size       = var.worker.disk_size
+    pve_source_node = local.pve_source_node
+    vmtmpl_id       = var.worker.vmtmpl_id
   })
 
   worker_config_spec = templatefile("${path.module}/templates/worker-config-spec.yaml.tpl", {
@@ -27,7 +26,7 @@ locals {
     ca_certificate  = local.ca_certificate
   })
 
-  cp_machine_tmpl_name     = "${var.cluster_name}-cp-${substr(sha256(join("", local.cp_machine_spec)), 0, 8)}"
+  cp_machine_tmpl_name     = "${var.cluster_name}-cp-${substr(sha256(local.cp_machine_spec), 0, 8)}"
   worker_machine_tmpl_name = "${var.cluster_name}-worker-${substr(sha256(local.worker_machine_spec), 0, 8)}"
   # The Harbor password is filled in by Argo CD Vault Plugin at sync time, so it
   # isn't in the rendered text: hash it in too, or a new password would hit the
@@ -38,29 +37,28 @@ locals {
 
 # Control plane machine template on local storage
 resource "local_file" "cp_machine_template" {
-  count = var.control_plane.replicas
   content = templatefile("${path.module}/templates/proxmox_machine_template.yaml.tpl", {
-    tmpl_name = local.cp_machine_tmpl_name
-    machine_spec = local.cp_machine_spec[count.index]
+    tmpl_name    = local.cp_machine_tmpl_name
+    machine_spec = local.cp_machine_spec
   })
-  
-  filename = "${path.root}/../../kubernetes/gitops/talos-lab/cp-machine-template-pve-node-${count.index}.yaml"
+
+  filename = "${path.root}/../../kubernetes/gitops/talos-lab/cp-machine-template.yaml"
 }
 
 # Talos control plane configuration file
 resource "local_file" "talos_control_plane" {
-  content  = templatefile("${path.module}/templates/talos-control-plane.yaml.tpl", {
-    cluster_name    = var.cluster_name
-    tmpl_name = local.cp_machine_tmpl_name
-    talos_version   = var.talos_version
+  content = templatefile("${path.module}/templates/talos-control-plane.yaml.tpl", {
+    cluster_name       = var.cluster_name
+    tmpl_name          = local.cp_machine_tmpl_name
+    talos_version      = var.talos_version
     kubernetes_version = var.kubernetes_version
-    replicas     = var.control_plane.replicas
-    region       = local.region
-    ca_certificate = local.ca_certificate
-    harbor_hostname = local.harbor_hostname
+    replicas           = var.control_plane.replicas
+    region             = local.region
+    ca_certificate     = local.ca_certificate
+    harbor_hostname    = local.harbor_hostname
     api_server_address = var.api_server_address
   })
-  
+
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/talos-control-plane.yaml"
 }
 
@@ -75,7 +73,7 @@ resource "local_file" "cp_machine_health_check" {
 # Talos cluster configuration file
 resource "local_file" "cluster" {
   content = templatefile("${path.module}/templates/cluster.yaml.tpl", {
-    cluster_name             = var.cluster_name
+    cluster_name = var.cluster_name
   })
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/cluster.yaml"
 }
@@ -83,13 +81,13 @@ resource "local_file" "cluster" {
 # Proxmox cluster configuration file
 resource "local_file" "proxmox_cluster" {
   content = templatefile("${path.module}/templates/proxmox-cluster.yaml.tpl", {
-    cluster_name = var.cluster_name
+    cluster_name       = var.cluster_name
     api_server_address = var.api_server_address
-    vip_range = var.vip_range
-    vip_prefix = var.vip_prefix
-    gateway = local.gateway
-    dns_servers = var.dns_servers
-    pve_nodes = local.pve_nodes
+    vip_range          = var.vip_range
+    vip_prefix         = var.vip_prefix
+    gateway            = local.gateway
+    dns_servers        = var.dns_servers
+    pve_nodes          = local.pve_nodes
   })
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/proxmox-cluster.yaml"
 }
@@ -97,10 +95,10 @@ resource "local_file" "proxmox_cluster" {
 # Worker machine template on ceph storage
 resource "local_file" "worker_machine_template" {
   content = templatefile("${path.module}/templates/proxmox_machine_template.yaml.tpl", {
-    tmpl_name = local.worker_machine_tmpl_name
+    tmpl_name    = local.worker_machine_tmpl_name
     machine_spec = local.worker_machine_spec
   })
-  
+
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/worker-machine-template.yaml"
 }
 
@@ -108,7 +106,7 @@ resource "local_file" "worker_machine_template" {
 resource "local_file" "worker_config_template" {
   content = templatefile("${path.module}/templates/talos-config-template.yaml.tpl", {
     config_tmpl_name = local.worker_config_tmpl_name
-    config_spec = local.worker_config_spec
+    config_spec      = local.worker_config_spec
   })
 
   filename = "${path.root}/../../kubernetes/gitops/talos-lab/worker-config-template.yaml"
@@ -117,10 +115,10 @@ resource "local_file" "worker_config_template" {
 # Worker machine deployment
 resource "local_file" "worker_machine_deployment" {
   content = templatefile("${path.module}/templates/machine-deployment.yaml.tpl", {
-    cluster_name = var.cluster_name
-    replicas = var.worker.replicas
-    kubernetes_version = var.kubernetes_version
-    worker_config_tmpl_name = local.worker_config_tmpl_name
+    cluster_name             = var.cluster_name
+    replicas                 = var.worker.replicas
+    kubernetes_version       = var.kubernetes_version
+    worker_config_tmpl_name  = local.worker_config_tmpl_name
     worker_machine_tmpl_name = local.worker_machine_tmpl_name
   })
 

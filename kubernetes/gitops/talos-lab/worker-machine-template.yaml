@@ -5,13 +5,13 @@
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
 kind: ProxmoxMachineTemplate
 metadata:
-  name: talos-lab-worker-b8f25676
+  name: talos-lab-worker-fde20dab
   namespace: talos-system
 spec:
   template:
     spec:
       sourceNode: pve-node-1
-      templateID: 114 # numeric VMID of the Talos VM template
+      templateID: 111 # numeric VMID of the Talos VM template
       checks:
         skipCloudInitStatus: true
       metadataSettings:

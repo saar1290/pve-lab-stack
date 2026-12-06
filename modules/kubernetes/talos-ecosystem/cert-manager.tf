@@ -39,7 +39,7 @@ resource "tls_locally_signed_cert" "cert_manager_ca_cert" {
 }
 
 resource "local_file" "cert_manager_public_key" {
-  content = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", { 
+  content = templatefile("${path.module}/cert-manager/ca-key-pair.yaml.tpl", {
     tls_crt = base64encode(tls_locally_signed_cert.cert_manager_ca_cert.cert_pem)
   })
   filename = "${path.root}/../../kubernetes/gitops/ecosystem/cert-manager/ca-key-pair.yaml"

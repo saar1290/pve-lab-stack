@@ -11,17 +11,18 @@ module "talos_cluster" {
   # find the key in the "# public key:" line of $env:APPDATA/sops/age/keys.txt (Windows) or ~/.config/sops/age/keys.txt (Linux)
   sops_age_public_key = "age12wnk7u6x0fmsnlmdjapk366d5dgnqqdhr4gxmwlmtrpqu4ut9eksh4kt5g"
   control_plane = {
-    cores = 4
-    memory = 4096
+    cores     = 4
+    memory    = 4096
     disk_size = 20
     datastore = "local-lvm"
-    replicas = 3
+    vmtmpl_id = 110
+    replicas  = 3
   }
   worker = {
-    cores = 4
-    memory = 6144
+    cores     = 4
+    memory    = 6144
     disk_size = 20
-    vmtmpl_id = 114
-    replicas = 3
+    vmtmpl_id = 111
+    replicas  = 3
   }
 }

@@ -21,4 +21,4 @@ spec:
       infrastructureRef:
         apiGroup: infrastructure.cluster.x-k8s.io
         kind: ProxmoxMachineTemplate
-        name: talos-lab-worker-b8f25676
+        name: talos-lab-worker-fde20dab

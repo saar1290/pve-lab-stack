@@ -29,17 +29,18 @@ variable "talos_version" {
 }
 
 variable "control_plane" {
-  type        = object({
+  type = object({
     cores     = number
     memory    = number
     disk_size = number
     datastore = string
     replicas  = number
+    vmtmpl_id = number
   })
 }
 
 variable "worker" {
-  type        = object({
+  type = object({
     cores     = number
     memory    = number
     disk_size = number
