@@ -2,10 +2,10 @@ template:
   spec:
     sourceNode: ${pve_source_node}
     templateID: ${cp_vmtmpl_id} # numeric VMID of the Talos VM template
-    # Full clone onto local storage: etcd's disk writes stay off Ceph.
-    # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
-    full: true
-    storage: ${datastore}
+    # # Full clone onto local storage: etcd's disk writes stay off Ceph.
+    # # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
+    # full: true
+    # storage: ${datastore}
     checks:
       skipCloudInitStatus: true
     metadataSettings:

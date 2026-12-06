@@ -5,17 +5,17 @@
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
 kind: ProxmoxMachineTemplate
 metadata:
-  name: talos-lab-cp-449ae0ba
+  name: talos-lab-cp-a5e3fdf3
   namespace: talos-system
 spec:
   template:
     spec:
       sourceNode: pve-node-1
       templateID: 110 # numeric VMID of the Talos VM template
-      # Full clone onto local storage: etcd's disk writes stay off Ceph.
-      # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
-      full: true
-      storage: local-lvm
+      # # Full clone onto local storage: etcd's disk writes stay off Ceph.
+      # # etcd replicates itself, and a lost node is replaced by the MachineHealthCheck.
+      # full: true
+      # storage: local-lvm
       checks:
         skipCloudInitStatus: true
       metadataSettings:

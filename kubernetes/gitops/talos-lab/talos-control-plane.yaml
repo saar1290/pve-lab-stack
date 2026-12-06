@@ -10,7 +10,7 @@ spec:
   infrastructureTemplate:
     apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
     kind: ProxmoxMachineTemplate
-    name: talos-lab-cp-449ae0ba
+    name: talos-lab-cp-a5e3fdf3
     namespace: talos-system
   controlPlaneConfig:
     controlplane:
